@@ -499,7 +499,249 @@ Start by creating the producer as a generator function that sends the words "rea
 Then, create the snippet that iterates over the producer's stream printing the words received until the sentinel is received.
 
 ## 014: Hello, t-strings
-> https://realpython.com/python-t-strings/
+
+Python t-strings are a generalization of f-strings, designed to safely handle and process input values.
+
+The main components of a t-string include static string parts and interpolations, which are accesible through the `Template` class.
+
+You process t-strings by iterating over their components using attributes such as `strings`, `interpolations`, and `values` for safety and customized handling.
+
+T-strings are especially useful for:
+- Sanitizing SQL queries
+- Escaping HTML code
+- Generating dynamic logging messages
+
+Reason is that t-strings allows you intercept input values and act on them.
+
+1. Refreshing f-string literals: define a variable `name`, a variable `day`, and a floating point variable `value`.
+
+    Create the f-string that interpolates the values of those variables making sure that the value is printed with two-decimal digits.
+
+2. Refreshing the `string.Template` class:
+
+    The `Template` class in the `string` package offers safe templating mechanisms using the `$placeholder` synntax. It's ideal for cases where you want to avoid accidental code execution, such as with user-generated content.
+
+    Create a `Template` instance that interpolates two string variables `name` and `day`. Then use the method `substitute()` and print the template.
+
+3. Refreshing the `string.Formatter.parse()` method: This method is a lower-level tool that you can use to break down a format string into its component.
+
+    Create a string that interpolates a variable city, formatted between quotes (HINT: use !r) and it's temperature in Fahrenheit with two-decimal digits.
+
+    Then, iterate over the result of invoking `Formatter.parse()` on the string above which will return the `text`, the `field`, the `format_spec` and the `conversion` and analyze the results.
+
+4. Hello, Python t-strings: 
+
+    Create your first t-string that interpolates two string variables `name` and `day`. Print the t-string and analyze the results. Use the debug console to understand the internals of the t-string.
+
+    Create a t-string that uses interpolation and is defined across multiple lines using `"""`.
+
+
+5. Hello, `string.templatelib.Template` class:
+
+    A t-string instantiatiates a `string.templatelib.Template` class that exposes the following attributes:
+    - `interpolations`: holds a tuple of `Interpolation` objects, each representing the content of a specific replacement field.
+    - `strings`: holds a tuple containing the static string components of a given t-string.
+    - `values`: holds a tuple of input values.
+
+    Create the t-string `"Hello, {input("Enter your name: ")} 👋 Welcome back!"` and inspect those elements in the corresponding `Template` instance.
+
+    Create a variable `name` and `site` and a t-string that interpolates them (e.g., Hello name! Welcome to site!).
+
+    Inspect `template.strings`, `template.interpolations`, and `template.values`.
+
+
+    Print the following:
+    - `t"{1}".strings`
+    - `t"{1}{2}".strings`
+    - `t"{1}{2}{3}".strings`
+
+    Explore the results to understand that the number of static strings will always be equal to the number of interpolations plus one. In the examples above, you will see that the empty string represents the boundary between fields.
+
+    Note that the attributes of a `Template` are read-only. If you try to modify them using their attributes (e.g., `strings`) you'll get an `AttributeError` exception.
+
+6. Hello, `Interpolation` class: The `Interpolation` class represents the content of a concrete placeholder or replacement field.
+
+    It exposes four key attributes:
+
+    - `expression`: holds the input expression
+    - `conversion`: defaults to `None` and can hold either the `s`, `r`, or `a` that corresponds to the `!s`, `!r`, or `!a` flags that manage different string representations.
+    - `format_spec`: optionally holds a formatting string such as `"10.2f"` that you add at the end of the replacement field to specify the format you want to apply to the input value.
+    - `value`: holds the value that results from evaluating the interpolation expression without applying any formatting conversion.
+
+    All of these attributes are read-only.
+
+    In Python, an expression is a combination of values, variables, operators, and function calls that you can evaluate to produce a concrete value or object.
+
+    In t-strings, you can insert Python expressions into a given replacement field: from a simple variable to a complex expression that combines several operators and objects.
+
+    When Python runs a t-string literal, it stores the expression you place in the replacement field in the `expressions` attribute, which is a tuple to prevent your from modifying the expression directly.
+
+    Create the variables a and b with values 4, 2 (in one line). Then define the t-string "Is a divisible by b? {expr}", where expr is the expression that checks whether a is divisible by b. Then examine the resulting expression by having a look at the `Template` object, and also using the `expression` attribute.
+
+    The `value` holds the value resulting from the expression.
+
+    Define two variables `width` and `height` and the t-string that computes the area of a rectangle of such width and height (e.g., The rectangle's area is xyz cm²). Use the `value` attribute to have a look at the result of the expression.
+
+    The `conversion` attribute contains whether the t-string included "!r", "!s", or "!a" and in such cases stores `r`, `s`, or `a`:
+
+    - `!r`: calls `repr()` for dev-level representation of the object
+    - `!s`: calls `str()` for user-level representation of the object
+    - `!a`: calls `ascii()`, which returns a printable representation of an object, escaping any non-ascii characters such as `é`.
+
+    Create the t-string `t"{42!r}` and `t"{café!a}"` and inspect what conversion holds.
+
+    The `format_spec` attribute holds the format specifier used in the corresponding interpolation.
+
+    Create the t-string `"Balance: {balance}"` with balance being a floating-number with 4 decimal digits. Then explore `format_spec` when you use a format specifier to show only two decimal digits, and when you don't.
+
+7. Processing t-strings: Up until now, t-strings have just been fancy f-strings that happen to have additional attributes you can inspect. The real differences are the code you and the Python community will write to process t-strings.
+
+    Template items: t-strings are iterables and iteration is the primary way to process them.
+
+    Create a program that defines the variables: `name` and `site` and the template string "Hello, name! Welcome to site!", then iterate over the t-string printing the elements you get using `repr()` (HINT: use the corresponding conversion).
+
+    Then modify your loop body so that it differentiates strings from templates.
+
+8. An example of how to process strings.
+
+Create two variables `debit = 300.4344` and `credit = 450.5676`.
+Then calculate the balance in a variable and define a template string as:
+
+    ```python
+    "Credit: (credit, 2 dec digits), Debit: (debit, 2 dec digits), Balance: (balance: 2 dec digits)"
+    ```
+
+    Then, instead of simply using an f-string, use instead a t-string and create a function `build_report(template)` that:
+
+    - checks if the argument received is a Template, and if not, raises a `TypeError`.
+    - iterates over the elements of the template:
+        - if it's a string, removes the trailing ", " and makes the string uppercase and adds it to the report
+        - if it's an Interpolation, appends the value with the given format specifier but prefixes the amount with a $.
+    - returns the report with certain trailing and header so that it looks like:
+
+    ```
+    Account Report:
+    CREDIT:
+    > $450.57
+    DEBIT:
+    > $300.43
+    BALANCE:
+    > $150.13
+    ```
+
+    Repeat the exercise but using structural pattern matching when iterating over the template elements.
+
+    As a way to illustrate that you can also iterate over the values of a t-string, write a snippet that defines two variables `name` and `site` and a t-string that uses both, and then iterate over the template values printing them.
+
+9. Other t-string features:
+
+    - Demonstrate that you can concatenate multiple t-strings to build more complex t-strings by creating a t-string `first` and another `second` with two variables, then using the operator `+` to concatenate them. Inspect the resulting t-string.
+
+    - Demonstrate whether you can concatenate a t-string and a regular string and that the result is a t-string.
+
+    - Demonstrate that implicit concatenation works with t-strings by writing a t-string followed by space and another one. Also, use parentheses to write multiple t-strings across multiple lines.
+
+    - Confirm that t-string support the self-documenting syntax `{x = }` by creating a t-string with two self-documenting interpolations for `x` and `y`.
+
+    - Confirm that you can create raw t-strings by prefixing a t-string with `rt` or `tr`. Create a variable `path` holding "C:\Users\Alice" and variable `regex` containing "\d+". Then create a t-string containning both variables (as in Path: path, Pattern: regex).
+
+    - Demonstrate that one t-string can be embedded into another one by creating a variable `value = 42` and a t-string that embeds another t-string.
+
+11. T-strings lazy-evaluation:
+
+T-strings are eagerly evaluated, but somethings (e.g., when working on a logging framework, etc.) you might want to have lazy evaluation.
+
+Demonstrate that you can approach lazy evaluation by wrapping a template in a function by creating the following example:
+
+Write function `lazy_greeting_template(name, day)` that takes two variables and returns a template that uses both. Demonstrate that the evaluation of input expressions is delayed until the function is called.
+
+12. T-strings to string (hard):
+
+    Write a function `to_string(template)` that takes in a template and returns the corresponding string.
+
+    For example:
+
+    ```python
+    price = 234.8765
+    to_string(t"The price is ${price:.2f}")
+    # -> The price is $234.88
+
+    header = "Report"
+    to_string(t"{header:=^20}")
+    # -> =======Report=======
+    ```
+
+    HINT: you will need to construct a normal string by iterating over the template components using functions such as `ascii()`, `repr()`, `str()` and `format(value, format_spec)`.
+
+13. Sanitizing SQL queries.
+
+    When working with SQL queries, interpolating input from untrusted sources can expose your code to SQL injection attacks.
+
+    Consider the following example:
+
+    ```python
+    def select_student_info(username):
+        return f"SELECT * FROM students WHERE name = '{username}'"
+
+    select_student_info("jane") # OK
+    select_student_info("'; DROP TABLE students;--") # SQL Injections!
+    ```
+
+    Write a function `sanitized_sql(template)` that prevents SQL injection by:
+
+    - split the received SQL template into parts and params
+    - iterate over the elements of the template
+        - if it's a string, append it to parts (it's safe)
+        - if it's a placeholder, append "?" to parts and append the corresponding value to params
+    return the query (str), and the params (as a tuple)
+
+    Test it with:
+    - `username = "'; DROP TABLE students;--"
+    - `template = t"SELECT * FROM students WHERE name = {username}"
+
+    Get `query` and `params` and print the sanitized query and the corresponding parameters.
+
+14. Escaping HTML.
+
+    Similarly to preventing SQL injection, you can use templates to properly escape HTML.
+
+    Start by generating a function `generate_html(username)` that returns the piece of HTML "<p>Hello, {username}</p>" and invoking passing a real username and then a string such as "<script>alert("Hi!")</script>" (which demonstrate the function is not safe).
+
+    Then, create a safe version of the function `generate_safe_html(template)` which:
+    - Checks if the argument received is a template or not. If it isn't, raise a `TypeError`.
+    - Iterate over the elements of the template doing:
+        - if it's a string: append it to the result (it was static)
+        - if it's an interpolation, append the value after having escaped it using `html.escape()`.
+
+    Check that it works for both arguments above.
+
+15. Structured logging.
+
+    While logging is typically processed by humans during early development or when checking errors, these messages are oftentimes parsed and analyzed by code or other tools. In order to do so, logs need to follow a general or common structured format. Thi is what's known as structured logging.
+
+    Python t-strings introduce a powerful way to approach structured logging.
+
+    - Initialize your standard Python logger using `logging.basicConfig` with level `INFO` and format "%(message)s".
+    - Define the `TemplateMessage` class:
+        - Create the initializer receiving a `Template` instance and save it as an instance variable.
+        - Define a read-only attribute `message` as a `@property`. When invoked, you do the usual iteration: if it's a string you add it to the result, if it's an interpolation you add the result of invoking `str()` on the interpolation value.
+        - Define a read-only attribute `values_dict()` in which you iterate the `Template` creating a dictionary in which the keys are the expressions of each interpolation, and the corresponding dict values are their values.
+        - Define the `__str__` method that returns the user-level representatio of the object as the following "message >>> values_dict".
+    - Test it with the following information:
+        - Define the variables `action = refund`, `amount = 7`, `item = keyboard`.
+        - Define a `TemplateMessage` instance with the contents "Process action: amount (with two dec digits) item"
+    - Invoke the logging.info() method to see the result.
+
+
+
+## 015: Hello, `asyncio` with t-strings.
+
+You can use `asyncio` with t-strings to perform async operations directly inside t-string placeholders, making it possible to generate formatted strings with dynamic, non-blocking operations.
+
+Write a coroutine `greeting_template()` that returns a template whose placeholder awaits another coroutine `get_name()` that returns a string asynchronously after half a second (HINT: use `asyncio.sleep()`).
+
+Then, in the main coroutine, await that `greeting_template()` coroutine and print the results.
+
 
 ## 021: Hello, function
 
