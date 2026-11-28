@@ -2,7 +2,7 @@
 
 import asyncio
 from pprint import pprint
-from string.templatelib import Template
+lazy from string.templatelib import Template
 
 
 async def get_name() -> str:
