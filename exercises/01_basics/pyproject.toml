@@ -6,7 +6,7 @@ dependencies = []
 
 [dependency-groups]
 dev = [
-    "pyrefly>=1.5.0",
+    "pyrefly>=1.5.2",
     "ruff>=0.17.6",
 ]
 
@@ -14,11 +14,15 @@ dev = [
 # Set the maximum line length to 79.
 line-length = 79
 
+[tool.ruff.format]
+exclude = ["*.md"]
+
 [tool.ruff.lint]
 
 select = ["ALL"]
 
 ignore = [
+  "COM812", # Conflicts with the Ruff formatter
   "CPY001", # Allow missing copyright notice
   "S101",   # Allow assert statements
   "T201",   # Allow print statements

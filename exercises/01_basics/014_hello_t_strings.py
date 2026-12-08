@@ -484,7 +484,7 @@ def part_12_t_string_structured_logging() -> None:
                     expressions_dict[item.expression] = item.value
             return expressions_dict
 
-        def __str__(self)-> str:
+        def __str__(self) -> str:
             """User-level representation of the TemplateMessage."""
             return f"{self.message} >>> {self.values_dict}"
 
@@ -494,6 +494,7 @@ def part_12_t_string_structured_logging() -> None:
     t = TemplateMessage(t"Process {action}: {amount:.2f} {item}")
     logging.info(t)  # noqa: LOG015
     print("=" * 50)
+
 
 def main() -> None:
     """Application entry point."""
