@@ -1526,19 +1526,19 @@ A bare `*` makes every parameter after it **keyword-only**: it can't be passed b
 
 That's why `weird("p1", "p2", "other")` raises a `TypeError`, while `normal()` silently binds `"other"` to `prefix`. The purpose is to make callers name optional settings explicitly, so an extra positional argument can't end up in the wrong parameter by accident.
 
-### 101: Basics of Classes
+## 101: Basics of Classes
 
 Create a class `Duck` with a method `quack()` that announces itself in the console. Create an instance and invoke the method.
 
-### 102: Constructors
+## 102: Initializers
 
-Create a class `Duck` with a constructor that takes a name and color attributes. Then create a `quack()` method that announces itself showing the values of those attributes. Check also how you can access the object instance values from outside the class.
+Create a class `Duck` with an initializer that takes a name and color attributes. Then create a `quack()` method that announces itself showing the values of those attributes. Check also how you can access the object instance values from outside the class.
 
-### 103: Rectangle class
+## 103: Rectangle class
 
 Create a `Rectangle` class with the following capabilities:
 
-+ A `Rectangle` object can be instantiated by passing its width and height dimensions. (HINT: Python constructors are named `def __init__(self, param1, param2...)`)
++ A `Rectangle` object can be instantiated by passing its width and height dimensions. (HINT: Python *constructors* are named `def __init__(self, param1, param2...)`, and they're called initializers).
 
 + A `Rectangle` must feature the following instance methods:
   + `scale`: which returns a new `Rectangle` with its dimensions scaled by the given factor
@@ -1546,7 +1546,7 @@ Create a `Rectangle` class with the following capabilities:
   + `__eq__`: which checks for equality
   + `__repr__`: which provides the string representation of a rectangle (used in `print`)
 
-### 104: Operator overloading
+## 104: Operator overloading
 
 Python supports operator overloading using special method names such as:
 + `__mul__`: when the class instance comes on the left-hand side
@@ -1554,28 +1554,28 @@ Python supports operator overloading using special method names such as:
 
 Enhance the `Rectangle` class from [Exercise 103](#103-rectangle-class) to support the following syntax:
 
-+ `Rectangle(2, 3) * 2`, which requires implementing `__mul__`
-+ `2 * Rectangle(2, 3)`, which requires implementing `__rmul__`
++ `Rectangle(2, 3) * 2`, for scaling a rectangle, which requires implementing `__mul__`.
++ `2 * Rectangle(2, 3)`, for scaling a rectangle. which requires implementing `__rmul__`.
 
-### 105: Class methods
+## 105: Class methods
 
 Python support class/static methods through the `@classmethod` decorator. Also, these methods should be declared as:
 
 ```python
 @classmethod
-  def method(cls, <param1>, ...):
-      ...
+def method(cls, <param1>, ...):
+    ...
 ```
 
-Enhance the `Rectangle` class [Exercise 104](#104-operator-overloading) by defining a method `square(side)` which returns rectangle whose dimensiones are the given side.
+Enhance the `Rectangle` class [Exercise 104](#104-operator-overloading) by defining a method `square(side)` which returns a rectangle whose dimensiones are the side x side.
 
-### 106: The `__dict__` property
+## 106: The `__dict__` property
 
 The `__dict__` property, when applied to a class instance returns the instance fields; when applied to a class returns the class methods.
 
 Use this property on the `Rectangle` class from [Exercise 105](#105-class-methods) and in an instance of the class.
 
-### 107: Square class using Inheritance
+## 107: Square class using Inheritance
 
 Python syntax for inheritance is:
 

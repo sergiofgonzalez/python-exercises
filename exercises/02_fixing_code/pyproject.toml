@@ -43,6 +43,7 @@ project-includes = [
 ]
 # Skip exercise files (NNN_*.py); only solutions (NNNs_*.py) are checked.
 project-excludes = ["**/[0-9][0-9][0-9]_*.py"]
+python-interpreter-path = ".venv/bin/python"
 
 [tool.pyrefly.errors]
 reveal-type = false

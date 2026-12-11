@@ -120,3 +120,61 @@ Implement the functions using tuple unpacking. Also, rewrite the test using pyte
 - **`min_max()`**: `return min(nums), max(nums)` already returns a tuple. The comma creates the tuple, not the parentheses.
 - **`head_tail()`**: `first, *rest = items`. The starred name always gets a list, which is empty if there's only one item. An empty input raises a `ValueError`, because `first` has nothing to bind to.
 - **`swap_pairs()`**: unpack in the `for` clause, `[(b, a) for a, b in pairs]`, instead of indexing with `pair[1], pair[0]`.
+
+## 013: Closures
+
+Warm-up closures1: closures, late binding, `nonlocal`
+
+Fix both functions so the tests pass. Also, rewrite the test using pytest and add type hints when necessary.
+
+### Solution
+
+#### The problem: late binding
+
+A **closure** is a function that uses a variable from an enclosing function's scope. It doesn't store the variable's *value*. It stores a reference to the *variable*, and looks up its current value each time it's called. This is called *late binding*.
+
+```python
+fs = [lambda x: i * x for i in range(4)]
+[f(10) for f in fs]  # [30, 30, 30, 30], not [0, 10, 20, 30]
+```
+
+All four lambdas share the same `i`. By the time any of them is called, the loop has finished and `i == 3`. The same happens with a `def` inside a `for` loop. Ruff's `B023` rule flags it.
+
+#### The fixes: capture the value at creation time
+
+Every fix captures the **current** value of `i` when each function is created:
+
+- **v0, `functools.partial`**: `partial(func, i=i)` stores the value of `i` inside the partial object straight away. `partial(operator.mul, i)` does the same without a lambda, and it's fully typed, while the lambda's parameters are untyped.
+- **v1, factory function**: each call to `_make_mult(i)` creates a new scope with its own `i`, and the inner `f` closes over that scope. This is the cleanest fix, and the signature of `f` stays exactly `(x) -> float`.
+- **v2 / v3, default argument**: `def f(x, i=i)` or `lambda x, i=i: ...`. Default values are evaluated once, when the `def` or `lambda` runs, so each function keeps the `i` of its own iteration. This is a common idiom, but `i` becomes part of the signature, and a caller can override it with `f(10, i=99)`.
+
+Two typing notes:
+
+- Lambdas can't be annotated. They get their types from the context, such as the declared return type of the enclosing function. If you need explicit types, use a `def`.
+- In v2, `result = []` needs an annotation, `list[Callable[[float], float]]`. Otherwise pyrefly infers the element type from the first `.append()`, and because `list` is invariant, that more specific list type doesn't match the declared return type.
+
+#### `make_counter()`: `nonlocal`
+
+Reading an enclosing variable needs nothing special, but **assigning** to it does. Any assignment in a function body, including `count += 1`, makes the name local to that function at compile time. `count += 1` then reads a local `count` that has no value yet, and raises an `UnboundLocalError`. `nonlocal count` tells Python to rebind the enclosing function's variable. Each call to `make_counter()` creates a new `count`, so the counters are independent.
+
+## 014: Defaults
+
+Warm-up defaults1: mutable and time-dependent default arguments
+
+Fix the default arguments so the tests pass. Also, rewrite the test using pytest and add type hints when necessary.
+
+### Solution
+
+- **`log_event()`**: default values are evaluated **once**, when the `def` statement runs, not on each call. With `when: float = time.time()`, `time.time()` runs a single time, at import, and every call that leaves out `when` gets that same timestamp. Use `None` as a sentinel and call the function in the body: `if when is None: when = time.time()`. The same rule explains the `add_item()` bug: a `[]` default is a single list shared by all calls.
+
+## 015: Sorting
+
+Warm-up sorting1: `sorted`, key functions, stability
+
+Fix `by_age()` and implement the other two functions with `sorted(..., key=...)`. Also, rewrite the test using pytest and add type hints when necessary.
+
+### Solution
+
+- **`by_age()`**: `list.sort()` sorts in place and returns `None`, so the original both changed the caller's list and returned nothing. `sorted()` returns a new list. Sorting is *stable*, so people with the same age keep their original order.
+- **`by_age_desc_then_name()`**: a tuple key, `(-age, name)`, sorts by several fields: tuples compare item by item, and negating a number reverses its order. `reverse=True` would also reverse the names. To sort a non-numeric field in descending order, use two stable sorts instead, secondary key first: `sorted(sorted(people, key=itemgetter(0)), key=itemgetter(1), reverse=True)`, with `operator.itemgetter`.
+- **`top_scores()`**: iterating over a dict yields its keys, so `sorted(scores, key=lambda name: (-scores[name], name))` returns the names directly, without `.items()`. Slice with `[:n]`. `heapq.nsmallest(n, scores, key=...)` avoids sorting everything when `n` is much smaller than the dict.

@@ -37,6 +37,7 @@ project-includes = [
     "**/*.py*",
     "**/*.ipynb",
 ]
+python-interpreter-path = ".venv/bin/python"
 
 [tool.pyrefly.errors]
 reveal-type = false
