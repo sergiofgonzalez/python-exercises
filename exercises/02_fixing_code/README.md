@@ -178,3 +178,74 @@ Fix `by_age()` and implement the other two functions with `sorted(..., key=...)`
 - **`by_age()`**: `list.sort()` sorts in place and returns `None`, so the original both changed the caller's list and returned nothing. `sorted()` returns a new list. Sorting is *stable*, so people with the same age keep their original order.
 - **`by_age_desc_then_name()`**: a tuple key, `(-age, name)`, sorts by several fields: tuples compare item by item, and negating a number reverses its order. `reverse=True` would also reverse the names. To sort a non-numeric field in descending order, use two stable sorts instead, secondary key first: `sorted(sorted(people, key=itemgetter(0)), key=itemgetter(1), reverse=True)`, with `operator.itemgetter`.
 - **`top_scores()`**: iterating over a dict yields its keys, so `sorted(scores, key=lambda name: (-scores[name], name))` returns the names directly, without `.items()`. Slice with `[:n]`. `heapq.nsmallest(n, scores, key=...)` avoids sorting everything when `n` is much smaller than the dict.
+
+## 016: Errors
+
+Warm-up errors1: narrow `except`, closing files, `finally`
+
+Fix the three functions so the tests pass. Read each docstring carefully. Also, rewrite the test using pytest and add type hints when necessary.
+
+### Solution
+
+- **`parse_age()`**: a bare `except:` catches every exception, including the `TypeError` from `int(None)`, so a bug in the caller is treated like bad input. It even catches `KeyboardInterrupt`. Catch only `ValueError`, which `int()` raises for text that isn't a whole number. For the range check, `not MIN_AGE <= age <= MAX_AGE` is a chained comparison. It means `not (MIN_AGE <= age and age <= MAX_AGE)`, evaluates `age` only once, and the named constants replace the magic numbers.
+- **`read_first_line()`**: a file opened without `with` stays open until garbage collection closes it, which emits a `ResourceWarning`. `with Path(path).open(...) as f:` closes it on `return` and on exceptions.
+- **`run_steps()`**: `try/finally` appends `"done"` whether the loop finishes or a step raises, and the exception still propagates. The type `Callable[[], object]` describes a step called with no arguments whose return value is ignored. `object` accepts any return type, including `boom()`'s `Never`.
+- **`lazy from collections.abc import Callable`**: lazy imports (PEP 810, Python 3.15) load the module on first use. Ruff's `TC003` suggests one because `Callable` only appears in an annotation, and annotations are no longer evaluated at runtime.
+
+## 017: Errors 2
+
+Warm-up errors2: custom exceptions and `raise ... from`
+
+Make `InsufficientFundsError` a useful exception, and chain `ConfigError` to the original error. Also, rewrite the test using pytest and add type hints when necessary.
+
+### Solution
+
+- **`InsufficientFundsError`**: build the message in `__init__` and pass it to `super().__init__()`. `Exception.__str__` formats `self.args`, which that call fills in, so `str(error)` and tracebacks show the message without a `__str__` override. Store the data as attributes as well (`self.balance`, `self.amount`), so callers can read it without parsing the message. If you skip `super().__init__()`, `args` holds only the positional arguments. Raising with keyword arguments then leaves it empty, and `str(error)` is `""`. Ruff's `N818` asks for the `Error` suffix, hence the rename from `InsufficientFunds`.
+- **`load_config()`**: catch `json.JSONDecodeError`, not `Exception`, and re-raise with `raise ConfigError(msg) from e`. `from` sets `__cause__`, and the traceback shows both errors, linked by "The above exception was the direct cause of the following exception". Without `from`, Python still keeps the original error in `__context__`, but the traceback says "During handling of the above exception, another exception occurred", which reads like a bug in the handler. `raise ... from None` hides the original error.
+- **Tests**: `with pytest.raises(...) as exc_info` gives you an `ExceptionInfo`. The exception itself is `exc_info.value`, which corresponds to unittest's `cm.exception`.
+
+## 018: Classes
+
+Warm-up classes1: `__init__`, attributes, `__repr__`
+
+Fix `Point` and add a `__repr__`. Also, rewrite the test using pytest and add type hints when necessary.
+
+### Solution
+
+- **`__init__()`**: `x = x` only rebinds the local parameter. Attributes must be set on the instance: `self.x = x`.
+- **`distance_to()`**: the y difference wasn't squared. `math.dist((self.x, self.y), (other.x, other.y))` avoids writing the formula by hand.
+- **`__repr__()`**: `type(self).__name__` keeps the right name in subclasses, and `!r` formats each value with `repr()`, so strings keep their quotes. Containers use the `repr()` of their items, which is why `str([Point(1, 2)])` gives `[Point(x=1, y=2)]`. Without a `__str__`, `str()` also falls back to `__repr__`.
+- **`other: Point`**: since Python 3.14, annotations are evaluated lazily (PEP 649), so a method can name its own class without quotes or `from __future__ import annotations`.
+
+## 019: Classes 2
+
+Warm-up classes2: class attributes vs instance attributes
+
+Give each team its own members list, and make `Team.created` count every team created. Also, rewrite the test using pytest and add type hints when necessary.
+
+### Solution
+
+- **`members`**: a mutable value assigned in the class body is created once and shared by every instance, so `a.add("ann")` also changed `b.members`. Create the list in `__init__` (`self.members = []`) so each team gets its own. The class-level `members: list[str]`, with no value, only declares the attribute's type.
+- **`created`**: `self.created += 1` reads the class value, then writes a new instance attribute that hides it, so `Team.created` stayed at `0`. Increment it through the class: `Team.created += 1`. Annotate it with `ClassVar[int]` to mark it as a class attribute.
+- **Tests**: `@pytest.fixture(autouse=True)` runs before every test in the module, like unittest's `setUp`, so the tests don't need to request it.
+
+## 020: Dataclasses
+
+Warm-up dataclasses1: `default_factory`, `frozen`
+
+Give each `Order` its own items list, and make `Money` immutable and usable as a dict key. Also, rewrite the test using pytest and add type hints when necessary.
+
+### Solution
+
+- **`Order`, `field(default_factory=...)`**: as with the `[]` default in 014 and the class-level list in 019, a mutable default would be one list shared by every order. `@dataclass` refuses it at class creation: `ValueError: mutable default <class 'list'> for field items is not allowed: use default_factory`. `default_factory` takes a callable that `@dataclass` calls once per instance:
+
+  ```python
+  @dataclass
+  class Order:
+      id: int
+      items: list[str] = field(default_factory=list)
+  ```
+
+  A hand-written `__init__` with a `None` sentinel also passes the tests, but it throws away what `@dataclass` generates for you. You have to keep it in step with the fields by hand, and a renamed parameter (`id_` for `id`) makes `Order(id=1)` fail while `repr()` still prints `id=1`. Use the `None` sentinel in plain functions and classes, and `default_factory` in dataclasses.
+- **`Money`, `frozen=True`**: assigning to a field raises `FrozenInstanceError`. It also makes instances hashable: a plain `@dataclass` generates `__eq__` and sets `__hash__` to `None`, because a mutable object whose hash depends on its fields could get lost in a dict. With `frozen=True`, `@dataclass` generates a `__hash__` from the fields, so equal instances find the same dict entry.
+- **Tests**: the type checker rejects `m.amount = 5` on a frozen dataclass, which is exactly what the test checks at runtime, so a targeted `# pyrefly: ignore[read-only]` is the right call.

@@ -1590,7 +1590,7 @@ Create a `Square` class that inherits from the `Rectangle` class used in [Exerci
 | :---- |
 | You will need to use `super().__init__(...)` to invoke the constructor of the superclass. |
 
-### 108: Abstract classes
+## 108: Abstract classes
 
 Python supports abstract classes by inheriting from a special class named `ABC`.
 
@@ -1601,7 +1601,15 @@ Create a simple class hierarchy following thse guidelines:
 
     + Create an implementation of `__eq__` that relies on `__dict__` to check for equality, based on the underlying properties.
 
+        | HINT: |
+        | :---- |
+        | `self.__dict__` is a regular `dict` holding the instance's fields, so you can index it (`self.__dict__["width"]`) or compare it with another `dict` using `==`. Return `NotImplemented` (not `False`) when `other` is not a `Shape`, so Python can try the other operand's `__eq__`. |
+
     + Create an implementation of `__mul__` and `__rmul__` that rely on `scale()`.
+
+        | HINT: |
+        | :---- |
+        | Annotate `scale`, `__mul__` and `__rmul__` in `Shape` with `-> Self` (`from typing import Self`) rather than `-> Shape`. `Self` means "the class this is called on", so the type checker knows `2 * Rectangle(1, 2)` is a `Rectangle` (and has `width`), not just a `Shape`. In concrete classes, `scale()` can simply return its own class (`-> Rectangle`, `return Rectangle(...)`). Don't use `-> Self` there: returning a `Rectangle` would break that promise for a subclass like `Square`, which must override `scale()` anyway because its `__init__` takes different arguments. |
 
 + Create a concrete class `Rectangle` respecting the behavior implemented in the previous exercises.
 
@@ -1609,13 +1617,34 @@ Create a simple class hierarchy following thse guidelines:
 
 + Create a concrete class `Circle`.
 
-### 109: Static properties
+## 109: Class attributes
 
-You can create static properties for a class by declaring them outside of any method.
+A *class attribute* is declared in the class body, outside of any method. It belongs to the class rather than to each instance, so every instance shares the same value. Read and update it through the class name (`MyClass.num_instances`).
 
-Create a class with a static property `class_name` set to the name of the class, and another property `num_instances` to track the number of instances created.
+Other languages, such as Java or C#, call these *static properties* or *static fields*. In Python, a *property* is something else: an attribute whose access goes through getter and setter methods, as you'll see in [Exercise 110](#110-getters-and-setters).
 
-### 110: Getters and Setters
+Create a class `MyClass` following these guidelines:
++ Give it an instance attribute `label`, set in `__init__`.
+
++ Add a class attribute `class_name` set to the name of the class.
+
+    | HINT: |
+    | :---- |
+    | `MyClass.__name__` doesn't work here: the name `MyClass` only exists once the whole class body has run, so you get a `NameError`. Inside the class body, use `__qualname__`. Don't use the bare `__name__`: in the class body it holds the module's name (`"__main__"`), not the class's. |
+
++ Add a class attribute `num_instances` that starts at `0` and goes up by one every time an instance is created.
+
+    | HINT: |
+    | :---- |
+    | Increment it through the class: `MyClass.num_instances += 1`. `self.num_instances += 1` reads the class value but then writes a new *instance* attribute that hides it, so the shared counter never changes. Reading through `self` is fine, and lets subclasses override the value (see [Exercise 122](#122-hello-function-type-hints)); only writes must go through the class. `MyClass.` gives one counter for the whole hierarchy; `type(self).` would give each subclass its own, starting from the parent's count. |
+
++ Implement `__repr__` using `__dict__`, as in [Exercise 106](#106-the-__dict__-property). Notice that `class_name` and `num_instances` don't show up: they live in `MyClass.__dict__`, not in the instance's.
+
++ Document both kinds of attributes in the class docstring's `Attributes:` section, starting each class attribute's description with "Class attribute."
+
++ In `main()`, create one instance and print `num_instances`, then create a few more in a loop and print a message such as `A total of 5 MyClass instances were created.`
+
+## 110: Getters and Setters
 
 There are two ways of creating setters and getters in Python.
 
@@ -1638,31 +1667,46 @@ There are two ways of creating setters and getters in Python.
 
     ```python
     @property
-    def get_something(self):
+    def something(self):
       return self.__something
 
     @something.setter
-    def set_something(self, value):
+    def something(self, value):
       self.__something = value
 
     @something.deleter
-    def del_something(self):
+    def something(self):
       del self.__something
     ```
 
 Create a simple `Person` class with name and age properties using the two approaches described above.
 
-### 111: Creating read-only and write-only attributes
+## 111: Creating read-only and write-only attributes
 
-Banking on the `@property` decorator introduced in [Exercise 110](#110-getters-and-setters) it becomes very easy to create read-only and write-only managed attributes.
+The properties from [Exercise 110](#110-getters-and-setters) make it easy to create managed attributes that can only be read or only be written. A property with a getter but no setter is *read-only*. A property with a setter but no getter is *write-only*. In both cases, the missing operation raises an `AttributeError`.
 
-Create a `Person` class that includes:
-  + a `password` attribute that is a write-only attribute
-  + a `name` attribute that is read-only and can only be set in the constructor.
+Create a class `Person` following these guidelines:
++ Give it a read-only `name` attribute, set only in the initializer and never empty.
 
-Hint: You will have to define the getter for the password attribute to be able to define the getter. In the implementation of the getter, you should raise an `AttributeError` exception.
+    | HINT: |
+    | :---- |
+    | Define only the getter with `@property`. In `__init__`, validate the name and assign the backing field (`self._name`) directly, since `self.name = name` would fail without a setter. |
 
-### 112: Private fields in Python classes
++ Give it a write-only `note` attribute: every assignment adds a new note to the person (`p.note = "Prefers email"`). Reading `p.note` makes no sense, because a person can have many notes.
+
+    | HINT: |
+    | :---- |
+    | The decorator form can't express this: `@note.setter` needs an existing `note` property, and you only get one by decorating a getter with `@property`. Use the `property()` function and pass just the setter: `note = property(fset=_add_note)`. |
+
++ Give it a read-only `notes` attribute that returns all notes added so far, oldest first.
+
+    | HINT: |
+    | :---- |
+    | Keep the notes in a private `list`, but return them as a `tuple`. Returning the list itself would let callers modify it directly (`p.notes.clear()`), bypassing `note`. |
+
++ In `main()`, add a few notes and print `name` and `notes`. Then show that assigning `name` and reading `note` both raise an `AttributeError`.
+
+## 112: Private fields in Python classes
 
 Python does not support private/public qualifiers for class methods and attributes.
 
@@ -1682,7 +1726,7 @@ Create a class that have both type of fields to illustrate the concepts above. N
 Create a class `Vehicle` with private property `num_wheels` and a *hidden* property `has_engine`. Then define a subclass `Car` and verify that you can access the private property, but not the hidden one.
 
 
-### 113: Checking the type of a class instance with `isinstance()`
+## 113: Checking the type of a class instance with `isinstance()`
 
 The built-in function `isinstance()` lets you check if a class is of a particular type.
 
@@ -1696,7 +1740,7 @@ Use `isinstance` to check:
 
 What can you derive from the results?
 
-### 114: Using `isinstance()` with built-in types
+## 114: Using `isinstance()` with built-in types
 
 You can also use `isinstance()` to check for the type of built-in types using:
 + `str` for strings
@@ -1717,7 +1761,7 @@ Use `isinstance` to check:
 + that a tuple is actually a tuple
 + that a dictionary is actually a dictionary
 
-### 115: Using `issubclass()` to check if a class is a subclass of another class
+## 115: Using `issubclass()` to check if a class is a subclass of another class
 
 The function `issubclass()` lets you check if a class is of a particular type.
 
@@ -1728,3 +1772,321 @@ The function `issubclass()` lets you check if a class is of a particular type.
 Create a simple class hierarchy (e.g., Vehicle, Car) and validate the behavior of `issubclass`.
 
 How would you use `issubclass` if you only have access to a particular instance and not the class? (HINT: look for extra properties on the instance)
+
+## 116: Hello, user-defined module
+
+In Python, every `.py` file is a *module*. You import your own modules with the same syntax you use for the standard library:
+
+```python
+from [<package>.]<module> import <name>
+```
+
+Create a module `my_lib.py` in the same directory as the exercises program. In it, define a function `greet_me()` that prints a message, and a function `square()` that returns the square of the number it receives. Then import both functions in the main program of the exercise and call them.
+
+## 117: Importing modules from a package
+
+A folder of modules is a *package*. You import its modules with a dotted path:
+
+```python
+from <package>.<module> import <name>
+```
+
+Create a `utils/` folder with a module `my_lib.py` that defines a function `cube(num)`. In the main program, import and call `cube()`. Also import `square()` from the `my_lib.py` you created in [Exercise 116](#116-hello-user-defined-module). Both modules are named `my_lib`, but `my_lib` and `utils.my_lib` don't clash: the package keeps them apart.
+
+| HINT: |
+| :---- |
+| Add an empty `__init__.py` to `utils/` to make it a *regular package*. Without it, the import still works: since Python 3.3, `utils/` becomes a *namespace package* (PEP 420). Namespace packages are meant for packages split across several directories, though, and ruff flags the missing file (`INP001`). |
+
+## 118: The concept of `"main"` in modules
+
+A module can be imported by other programs and also run as a standalone script. When Python runs a file directly, it sets that module's `__name__` to `"__main__"`. When the file is imported, `__name__` is the module's name instead. You can use this to guard code that should only run as a script:
+
+```python
+if __name__ == "__main__":
+    ...  # code that runs only when executed as a script
+```
+
+Create a module `utils/db_module.py` with two functions, `delete_db()` and `create_db()`, that announce themselves using `print()`. Add a `__main__` guard that calls both. Running `python utils/db_module.py` should execute the guarded block. Importing the module from another program should not.
+
+Then remove the guard and confirm that importing the module now calls both functions as a side effect.
+
+## 119: Hello, informal docstring
+
+A *docstring* is a string literal written as the first statement of a module, class, or function. Python stores it in `__doc__`, and `help()` and IDEs display it. PEP 257 describes the conventions:
+
+```python
+"""Summary line: what the thingy does, in one line.
+
+Details spread across multiple lines: how to use it, recommendations,
+examples, limitations, etc.
+"""
+```
+
+- Use triple double quotes, even for one-line docstrings.
+- Write the summary line in the imperative mood, as a command, and end it with a period: `"""Return the user's age."""`, not `"""Returns the user's age."""` or `"""This function returns..."""`.
+- Describe what the function does and returns, not what it is (`"""Dummy function that..."""`) or how it does it. Implementation details change, and callers don't need them.
+- Separate the summary from the details with a blank line.
+- Don't repeat what the signature already says, such as the function's name or its parameter types.
+- Docstrings are for the people who call the code. Comments (`#`) are for the people who maintain it, and explain *why* the code does something.
+
+Create a program with a function `greet_me()` that prints a message announcing that it has been called, and document it following these conventions. In `main()`, call the function, then hover over the call to see how your IDE displays the docstring. Also try `help(greet_me)`.
+
+| HINT: |
+| :---- |
+| Ruff's `google` convention turns off `D401`, the rule that checks the imperative mood. Add `extend-select = ["D401"]` under `[tool.ruff.lint]` to enable it. |
+
+## 120: Hello, function docstring with parameters
+
+Google-style docstrings document parameters, return values and exceptions in sections:
+
+```python
+def greet(name: str, *, shout: bool = False) -> str:
+    """Return a greeting for the given person.
+
+    Args:
+        name: The person to greet.
+        shout: If True, return the greeting in upper case.
+
+    Returns:
+        The greeting, ending with an exclamation mark.
+
+    Raises:
+        ValueError: If name is empty.
+    """
+```
+
+Indent each section's entries by 4 spaces. With type hints, leave the types out of the docstring: the signature already shows them, and the default value shows that a parameter is optional. Write types in the docstring only for code without annotations, as in `name (str): The person to greet.`
+
+Create a program with a function `quotient(dividend, divisor, taking_int=False) -> float` that returns `dividend / divisor`, or `dividend // divisor` (floor division) when `taking_int` is true. Add type hints and document it with a Google-style docstring.
+
+| HINT: |
+| :---- |
+| Ruff's `FBT001` flags boolean positional parameters, because a call like `quotient(7, 2, True)` doesn't say what `True` means. Put `*` before `taking_int` to make it keyword-only: `quotient(7, 2, taking_int=True)`. |
+
+## 121: Hello, alt docstring for functions
+
+reStructuredText (reST) docstrings, the style used by Sphinx, document the same information with field lists:
+
+```python
+def greet(name: str, *, shout: bool = False) -> str:
+    """Return a greeting for the given person.
+
+    :param name: The person to greet.
+    :param shout: If True, return the greeting in upper case.
+    :returns: The greeting, ending with an exclamation mark.
+    :raises ValueError: If name is empty.
+    """
+```
+
+Each field name sits between colons, as in `:param name:`. Keep the fields together: a blank line starts a new field list. To continue a description on the next line, indent it. As in Google style, leave the types out when the code has type hints. For code without annotations, add `:type name: str` and `:rtype: str` fields.
+
+Create a program with the same `quotient(dividend, divisor, *, taking_int=False) -> float` function as in exercise 120, but document it with a reST docstring.
+
+| HINT: |
+| :---- |
+| This project's Ruff config sets `convention = "google"`. Ruff still checks the summary line, but it doesn't check reST fields, so it won't flag a malformed field or a missing `:param:`. |
+
+## 122: Hello, function type hints
+
+Type hints are annotations that specify the expected type of a variable, a class attribute, or a function parameter or return value. Strictly, the *annotation* is the syntax (`: str`, `-> str`) and a *type hint* is an annotation that gives a type, but in practice the two terms are used interchangeably.
+
+Python doesn't enforce type hints at runtime. A separate type checker verifies them: these exercises use Pyrefly, as set up in [Exercise 011](#011-hello-pyrefly).
+
+Create a class `Greeter` with:
++ A class attribute `_default_message` set to `"Hello, world!"`. Annotate it as `ClassVar[str]` (from `typing`), so the type checker flags any attempt to set it through an instance.
++ A method `say_hello(name=None)` that returns `"Hello, <name>!"`, or the default message when no name is given. Annotate its parameter and return value.
+
+| HINT: |
+| :---- |
+| Annotate a parameter that may be `None` as `str \| None`. The older `Optional[str]` means the same thing. |
+
+## 123: Annotating complex types
+
+Complex types might require importing the `typing` package. In most modern Python, instead of `typing` you might import `collections.abc`.
+
+Create a function `my_fun()` that takes a list of `float` and returns a function that takes an int and a boolean and returns a string.
+
+HINT: you must use `Callable` to model arguments that are functions. The syntax is:
+
+```python
+from collections.abc import Callable
+
+Callable[[arg1_type, arg2_type, ... , argN_type], ret_type]
+```
+
+## 124: Type aliases
+
+A *type alias* gives a new name to an existing type, which makes long annotations shorter and easier to read. Since Python 3.12, define one with the `type` statement:
+
+```python
+type Coordinates = tuple[float, float]
+
+
+def distance(a: Coordinates, b: Coordinates) -> float: ...
+```
+
+An alias doesn't create a new type. Wherever a `Coordinates` is expected, any `tuple[float, float]` works, and at runtime the values are plain tuples. To make a distinct type that the type checker keeps apart, use `typing.NewType`.
+
+Create a type alias `NestedList` for a list of lists of strings. Then annotate a variable `my_super_list` with it, and print the variable's runtime type.
+
+| HINT: |
+| :---- |
+| Older code defines aliases with a plain assignment (`NestedList = list[list[str]]`) or as `NestedList: TypeAlias = ...`. The `type` statement makes the intent explicit and is evaluated lazily, so an alias can refer to itself: `type Nested = list[str \| Nested]`. |
+
+## 125: Annotating dicts
+
+A dict annotation takes two type parameters, `dict[KeyType, ValueType]`: one for the keys, one for the values.
+
+Create a dictionary with string keys and float values, and annotate it using type hints.
+
+| HINT: |
+| :---- |
+| For a parameter your function only reads, prefer `collections.abc.Mapping[K, V]`: it accepts any mapping, not just `dict`, and tells the reader the function won't modify it. |
+
+## 126: Annotating unions
+
+A union says a value can have one of several types. Write it with `|`: `int | str` accepts an `int` or a `str`. A common case is `X | None`, for a value that may be missing, such as a parameter that defaults to `None`.
+
+Create a function `load_model()` that takes a `model_name` string and an optional `cache_folder`, which can be a string, a `Path` or `None`, and returns nothing.
+
+| HINT: |
+| :---- |
+| Older code writes `int \| str` as `Union[int, str]` and `X \| None` as `Optional[X]`, both from `typing`. They still work and aren't deprecated, but `\|` (Python 3.10+) is the preferred style, and Ruff flags the old forms (rules UP007 and UP045). |
+
+## 127: Using `Any`
+
+`typing.Any` marks a value the type checker doesn't check: anything can be assigned to it, and it can be used as anything. Use it when no precise type fits, such as the result of `json.loads()`.
+
+Create a function `foo()` that returns a value of any type, for example one picked at random from a list of mixed values.
+
+| HINT: |
+| :---- |
+| `Any` turns type checking off for that value, so use it sparingly. Ruff flags it in signatures (rule ANN401). If a function accepts anything but only handles it generically (printing or storing it), annotate it with `object` instead: the checker then stops you from calling methods the value may not have. |
+
+## 128: Annotating optional values
+
+`X | None` means a value is either an `X` or `None` (older code writes it `Optional[X]`, see 126). It's often paired with a `None` default, but the type and the default are separate: `x: int | None` with no default is still a required argument.
+
+Create a function `foo()` with a keyword-only argument `flag` that can be `True`, `False` or `None`, defaults to `None`, and returns nothing.
+
+| HINT: |
+| :---- |
+| Ruff flags boolean positional arguments (rule FBT001), because `foo(True)` doesn't say what `True` means. Making `flag` keyword-only (after `*`) forces `foo(flag=True)`. To tell `None` apart from `False`, test `flag is None`, not `not flag`. |
+
+## 129: Annotating sequences
+
+`Sequence[X]`, from `collections.abc`, accepts any ordered collection you can index and take the `len()` of, such as a list, tuple, string or range. It's read-only: it has no `append()` or item assignment. Annotating a parameter with `Sequence` instead of `list` accepts more argument types and tells callers the function won't modify the argument.
+
+Create a function `print_sequence_elems(sequence)` that takes a sequence and prints each element with its index.
+
+Can you pass it a `set` or a `dict`?
+
+| HINT: |
+| :---- |
+| Import it from `collections.abc`, not `typing`: `typing.Sequence` is a deprecated alias, and Ruff flags it (rule UP035). A `str` is a `Sequence[str]`, so a `Sequence[str]` parameter also accepts `"abc"`. |
+
+### Solution
+
+No. You can't index a set or a dict by position (`d[0]` looks up the key `0`), so they aren't sequences, and the type checker rejects both. To accept anything you can loop over, annotate with `Iterable[X]` instead.
+
+## 130: Annotating tuples
+
+Tuples are annotated in two ways, depending on how they're used:
+
+- **Fixed length, one type per position:** `tuple[int, str]` is exactly two items, an `int` then a `str`. This is the usual case, a small record such as a point or a row.
+- **Any length, all the same type:** `tuple[int, ...]` is zero or more `int`s. The `...` is the literal `Ellipsis` object, not a placeholder in the docs: it means "repeat the previous type any number of times". It's only allowed as the second and last argument, so `tuple[int, str, ...]` is an error.
+
+Lists don't need this distinction: `list[int]` already means any number of `int`s.
+
+Create a 4-tuple holding an `int`, an `int`, a `float` and a `str`, and two tuples of different lengths that both have the type "any number of `int`s".
+
+| HINT: |
+| :---- |
+| `tuple[int]` is a tuple of exactly one `int`, not of many: `(1, 2)` doesn't match it. The empty tuple's type is `tuple[()]`. If a fixed-length tuple's positions have meanings, a `NamedTuple` or a dataclass gives them names. |
+
+## 131: building paths with `pathlib`
+
+The `/` is overloaded in pathlib to allow you build paths in a succinct and intuitive way.
+
+Create the file path `/path/to/file.ext` using this operator by creating a path `/path` and then adding the other components.
+
+## 132: Copying and renaming files
+
+Write a program that copies every file in a source directory whose name matches a wildcard into an output directory, renaming each copy to:
+
+```
+{prefix}_{counter}{extension}
+```
+
+`counter` starts at 1 and is zero-padded to three digits, and `extension` is the original file's suffix, such as `.jpg`.
+
+Use `data/in/132_copying_and_renaming_files/` as the source and `data/out/132_copying_and_renaming_files/` as the output. With `prefix = "photo"` and `wildcard = "IMG*.jpg"`:
+
+| Source file                 | Copied to       |
+| :-------------------------- | :-------------- |
+| `IMG_1642.jpg`              | `photo_001.jpg` |
+| `IMG_1763.jpg`              | `photo_002.jpg` |
+| `IMG_4598.jpg`              | `photo_003.jpg` |
+| `diagram.png`, `README.md`  | not copied      |
+
+| HINT: |
+| :---- |
+| `Path.glob(wildcard)` yields the paths in a directory that match a wildcard. `Path.suffix` is the extension, dot included. `src.copy(dst, preserve_metadata=True)` (Python 3.14+) or `shutil.copy2(src, dst)` copies a file. `f"{n:03}"` zero-pads a number to three digits. |
+
+### Solution
+
+- **`glob()` order is arbitrary.** It follows the file system's order, not the alphabet, so wrap it in `sorted()` to get the numbering in the table above. `enumerate(..., start=1)` gives the counter, already starting at 1: adding 1 to it as well numbers the copies from `002`.
+- **Build paths from the script's folder, not the current directory.** `Path("data")` is relative to wherever you run the program from. Run it from another folder and `glob()` on the missing directory yields nothing, so the program "succeeds" without copying anything. `Path(__file__).parent / "data"` always points next to the script.
+- **Nothing creates the output directory for you.** The first copy into a missing folder fails with `FileNotFoundError`. Git doesn't track empty folders, so either commit a `.gitignore` inside it (`*` then `!.gitignore`), as this repo does, or call `destination.mkdir(parents=True, exist_ok=True)` before copying. The `mkdir()` keeps working if the folder is deleted or the destination changes.
+- **`copy()` vs `copy2()`:** both copy the contents and the permission bits; `copy2()` also keeps the metadata, such as the modification time, like `cp -p`. Prefer `copy2()` for backups or photos, where the original date matters, and `copy()` when the copy should look like a new file. Since Python 3.14, `src.copy(dst, preserve_metadata=True)` does the same as `copy2()` without importing `shutil`.
+
+## 133: Using `with` to close files
+
+Opening a file, writing to it and closing it looks like three safe steps, but if the write raises an exception, the close never runs. Write three functions that each write a string to a file in `data/out/133_ctxmgr_file_exceptions/`:
+
+1. With no exception handling. Explain why this approach is weak.
+2. With `try`/`finally`, so the file is closed even when the write fails.
+3. With a `with` statement. Compare its safety and readability with the other two.
+
+| HINT: |
+| :---- |
+| The file object that `Path.open()` returns is also a context manager: `with path.open("w") as f:` closes `f` when the block ends, whether it ends normally or with an exception. |
+
+### Solution
+
+- **Open the file before the `try`, not inside it.** If `open()` raises inside the `try`, `f` never gets a value, and `f.close()` in `finally` raises `UnboundLocalError: cannot access local variable 'f'`, which hides the real error. Only the code that runs once the file is open belongs in the `try`.
+- **Why the first version is weak:** if `write()` raises, `close()` never runs and the file stays open until it's garbage-collected. CPython happens to do that soon, but it's an implementation detail, and `python -X dev` shows the `ResourceWarning` it emits.
+- **What `with` does:** it's a `try`/`finally` you can't get wrong. The `open()` runs before the block starts, so the file is only closed if it was opened, and the close is never forgotten. Exercise 134 shows how a class supports `with`.
+
+## 134: Supporting `with` in your own classes
+
+Write a class `MessageWriter` that opens a file in `data/out/tmp/` and supports this syntax:
+
+```python
+with MessageWriter("messages.txt") as xfile:
+    xfile.write("Hello, world!")
+```
+
+The file must be closed when the block ends, even if the block raises an exception.
+
+| HINT: |
+| :---- |
+| `with` calls the object's `__enter__()` at the start of the block and binds what it returns to the `as` name. At the end of the block, even after an exception, it calls `__exit__(exc_type, exc_value, traceback)`. |
+
+### Solution
+
+- **`__exit__` signature:** all three arguments are `None` when the block ends normally:
+
+  ```python
+  def __exit__(
+      self,
+      exc_type: type[BaseException] | None,
+      exc_value: BaseException | None,
+      traceback: TracebackType | None,
+  ) -> None:
+  ```
+
+  Returning `True` swallows the exception, so annotate `-> None` when `__exit__` never does. With `-> bool`, type checkers assume the code after the `with` may run even when the block raises.
+- **Open the file in `__enter__`, not `__init__`:** `__exit__` only runs if `__enter__` succeeded, so a file opened in `__init__` would leak if anything failed before the `with` started.
+- **Annotations:** `__enter__` returns `typing.TextIO`, a text file of any kind. A function that only writes can accept `io.Writer[str]` (Python 3.14+), which anything with a `write()` method satisfies.
+- **`contextlib.contextmanager`** builds the same thing from a generator: the code before `yield` is `__enter__`, and a `finally:` after it is `__exit__`.
