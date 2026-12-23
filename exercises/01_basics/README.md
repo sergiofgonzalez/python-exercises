@@ -1,6 +1,8 @@
 # Misc Python Exercises: 01 - The Basics
 > a project with assorted basic Python exercises of different nature and complexity
 
+See [TOC.md](TOC.md) for the exercises grouped by section.
+
 ## 010: Hello, Python
 
 Create a hello, world Python project to make sure that you have your environment correctly created by creating a hello world program using `uv`. Configure the project to use the latest stable Python version (e.g., 3.13.3 at the time of writing).
@@ -2090,3 +2092,496 @@ The file must be closed when the block ends, even if the block raises an excepti
 - **Open the file in `__enter__`, not `__init__`:** `__exit__` only runs if `__enter__` succeeded, so a file opened in `__init__` would leak if anything failed before the `with` started.
 - **Annotations:** `__enter__` returns `typing.TextIO`, a text file of any kind. A function that only writes can accept `io.Writer[str]` (Python 3.14+), which anything with a `write()` method satisfies.
 - **`contextlib.contextmanager`** builds the same thing from a generator: the code before `yield` is `__enter__`, and a `finally:` after it is `__exit__`.
+
+## 135: Exiting a program with `sys.exit()`
+
+Write a program that rolls a die until it gets an odd number, and counts how many even numbers came up in a row before it. When the odd number appears, print the count and end the program with `sys.exit()`:
+
+```
+$ python 135_os_sys_exit.py
+num_consecutive_even_rolls = 2
+```
+
+| HINT: |
+| :---- |
+| `random.randint(1, 6)` returns a number from 1 to 6, both included. Prefer `sys.exit()` to `quit()`: `quit()` is meant for the interactive shell, isn't available everywhere (`python -S` removes it), and doesn't work well in notebook cells. |
+
+### Solution
+
+- **`sys.exit()` raises `SystemExit`.** `finally` and `with` blocks still run on the way out. `SystemExit` derives from `BaseException`, not `Exception`, so an `except Exception:` doesn't stop the exit.
+- **Exit status:** no argument or `0` means success, and any other number means failure. `sys.exit("message")` prints the message to stderr and exits with `1`. The shell shows the status with `echo $?`.
+- **In larger programs,** functions return values and only the top level exits, usually as `sys.exit(main())` with `main()` returning the status. A `sys.exit()` deep in the code stops callers and tests from using the result.
+
+## 136: Exiting a program by raising `SystemExit`
+
+`sys.exit()` works by raising a `SystemExit` exception, so you can also raise it yourself, without importing `sys`.
+
+Rewrite exercise 135 so that, when the die shows an odd number, the program prints the count and ends with `raise SystemExit`. A normal end should report success to the shell:
+
+```
+$ python 136_os_systemexit_exc.py
+num_consecutive_even_rolls = 2
+$ echo $?
+0
+```
+
+### Solution
+
+- **The argument is the exit status.** `raise SystemExit` and `SystemExit(0)` mean success. A string, as in `SystemExit("message")`, is printed to stderr and the status becomes `1`, a failure. Shells, scripts and CI read that status, so pass a message only when the program fails, and print normal output yourself.
+- **`raise SystemExit(x)` and `sys.exit(x)` are the same thing.** `sys.exit()` only raises the exception for you. Use whichever reads better; `sys.exit()` is the more common.
+
+
+## 137: `date`, `time` and `datetime` basics
+
+The `datetime` module has three main types: `date` (a day), `time` (a time of day) and `datetime` (both). Arithmetic only works between values of the same type, but converting between them is easy.
+
+Create a variable for each of these, and print it:
+
+1. Today's date.
+2. The current time.
+3. The first day of 2027.
+4. Noon.
+5. The current date and time.
+6. The datetime `1974-02-05T14:05:48`.
+7. Subtract noon from today's date. Which exception do you get?
+8. Convert a date to a datetime using the `datetime()` constructor.
+9. Combine a date and a time using `datetime.combine()`.
+
+| HINT: |
+| :---- |
+| `date.today()` and `datetime.now()` give the current values. Arguments you leave out of `time()` default to `0`, so `time(12)` is noon. Ruff's `DTZ` rules ask for timezone-aware values: pass `tz=` or `tzinfo=`, or call `.astimezone()` to use the local zone. |
+
+### Solution
+
+- **"Today" depends on the timezone.** A `date` has no timezone, so `datetime.now(tz=UTC).date()` is today *in UTC*: in Madrid at 00:30 on 20 December, that's still the 19th. For the local date or time, `datetime.now().astimezone()` gives an aware datetime in the local zone, and `.date()` or `.time()` takes the part you need.
+- **Naive and aware datetimes don't mix.** `datetime.combine(today, noon)` is naive unless you pass `tzinfo=`. Comparing it with, or subtracting it from, an aware datetime raises `TypeError: can't subtract offset-naive and offset-aware datetimes`.
+- **Catch the exception you expect.** Subtracting a `time` from a `date` raises a `TypeError`. Catch that, not `Exception`, so the `# noqa: BLE001` isn't needed.
+
+## 138: Parsing a string into a timezone-aware datetime
+
+`datetime.strptime(text, format)` parses a string into a `datetime`, using format codes such as `%Y` and `%d` to describe the layout. Neither string below says which timezone it's in, so the result is naive: treat both as UTC times and attach that timezone explicitly.
+
+| String                | Parsed, as `str(dt)`        |
+| :-------------------- | :-------------------------- |
+| `1974-02-05T14:05:18` | `1974-02-05 14:05:18+00:00` |
+| `17/05/2008 23:15:47` | `2008-05-17 23:15:47+00:00` |
+
+| HINT: |
+| :---- |
+| See the [format codes](https://docs.python.org/3/library/datetime.html#strftime-and-strptime-format-codes) for `strptime`. `dt.replace(tzinfo=UTC)` attaches a timezone to a naive datetime without changing the clock time. |
+
+### Solution
+
+- **`.astimezone()` on a naive datetime assumes the machine's local timezone.** The result depends on where the program runs: `14:05:18+01:00` on a computer in Madrid, `+00:00` on a server set to UTC. It also stores a fixed offset, not a zone, so adding days across a daylight-saving change keeps the old offset. When the text doesn't say which timezone it's in, choose one in code with `.replace(tzinfo=...)`. Exercise 139 shows how to build timezone objects.
+- **ISO 8601 strings don't need a format:** `datetime.fromisoformat("1974-02-05T14:05:18")` parses them directly, and it also reads an offset like `+01:00` if there is one. Use `strptime()` for other layouts.
+
+## 139: Building timezone-aware datetimes
+
+A `datetime` is *naive* when it has no timezone, and *aware* when its `tzinfo` says how far it is from UTC. The simplest `tzinfo` is a `datetime.timezone`, a fixed offset from UTC.
+
+1. Create a `timezone` for your UTC offset, and use it as the `tzinfo` of a `datetime`.
+2. Do the same with a named `timezone`, and read the name back with `dt.tzname()`.
+3. Use `zoneinfo.ZoneInfo` for your region, such as `"Europe/Madrid"`, with one winter date and one summer date. Compare their offsets and names.
+
+```
+2026-12-20 10:01:37+01:00   tzname() = 'UTC+01:00'
+2026-12-20 10:01:37+01:00   tzname() = 'CET'
+2026-01-20 10:00:00+01:00   tzname() = 'CET'
+2026-07-20 10:00:00+02:00   tzname() = 'CEST'
+```
+
+| HINT: |
+| :---- |
+| `timezone(offset, name)` takes the offset as a `timedelta`, such as `timedelta(hours=1)`, and an optional name. Pass the result as `tzinfo=` when you build the `datetime`. `dt.utcoffset()` returns the offset that applies on that date. |
+
+### Solution
+
+- **A `timezone` is a fixed offset, not a place.** The name is only a label: `timezone(timedelta(hours=1), "CET")` stays at `+01:00` all year, so a July date gets `+01:00` although Central Europe is on summer time (`+02:00`, CEST) then. `ZoneInfo("Europe/Madrid")` is a place: it knows the daylight-saving rules and picks the offset for each date. Use `ZoneInfo` for places, and fixed offsets for UTC (`datetime.UTC`) and for data that already gives an offset, such as `+01:00` in an ISO string.
+- **The `repr()` of a `ZoneInfo` datetime doesn't show the offset,** only the zone's key. Print `dt.isoformat()` or `dt.utcoffset()` to see it.
+
+## 140: Computing time differences
+
+Subtracting two dates or datetimes gives a `datetime.timedelta`, a duration. You can also add a `timedelta` to a date or datetime, or subtract one from it.
+
+1. Compute the difference between now and 5 February 1974 at midnight.
+2. Get the number of whole days in that difference.
+3. Get the total number of seconds in it.
+4. Write a function `get_date_n_days_after_today(n)` that returns the date `n` days after today.
+5. Write a function `get_date_n_days_before_today(n)` that returns the date `n` days before today.
+
+| HINT: |
+| :---- |
+| `timedelta(days=n)` builds a duration of `n` days. A `date` plus a `timedelta` is another `date`. |
+
+### Solution
+
+- **`.seconds` is not the total.** A `timedelta` stores days, seconds and microseconds separately, and `.seconds` is only the part below one day, from 0 to 86,399. `total_seconds()` returns the whole duration in seconds, microseconds included, as a `float`.
+- **A negative `timedelta` keeps `seconds` positive:** `timedelta(hours=-1)` is stored as `days=-1, seconds=82800`. Another reason to use `total_seconds()` rather than combining the parts yourself.
+
+## 141: Falsy values and short-circuiting
+
+`and` and `or` don't return `True` or `False`: they return one of their operands, and they evaluate the second operand only when they need it (*short-circuiting*).
+
+- `x or y` returns `x` if it is truthy, else `y`. This makes it handy for defaults.
+- `x and y` returns `x` if it is falsy, else `y`: it works like `y if x else x`.
+
+1. Prompt the user for their name. Use `or` to fall back to `"stranger"` when they type nothing, and greet them.
+2. Evaluate `x and y` with the pairs `True`/`False`, `5`/`0` and `"foo"`/`""`, in both orders. Show which operands get evaluated and what the expression returns.
+
+```
+>>> return_five
+>>> return_zero
+return_five() and return_zero() = 0
+>>> return_zero
+return_zero() and return_five() = 0
+```
+
+| HINT: |
+| :---- |
+| To see which operands Python evaluates, wrap each value in a function that prints something before returning it. `print(f"{expr = }")` prints the expression's text next to its value. |
+
+### Solution
+
+- **The result is an operand, not a `bool`:** `5 and 0` is `0` and `"foo" and ""` is `""`. Python converts to `bool` only to decide which operand to return, as in an `if` condition.
+- **`input()` returns `""` on an empty line, never `None`,** so `input(...) or "stranger"` covers it. A name typed as spaces is truthy, though: use `input(...).strip() or "stranger"` to treat it as empty.
+
+## 142: The `is` operator
+
+`is` is the identity operator: `a is b` is `True` only when `a` and `b` are the same object. `==` checks whether two objects have equal values.
+
+1. Create two strings with the value `"hello"`. Compare them with `==` and `is`.
+2. Create two numbers with the value `5`. Compare them with `==` and `is`.
+3. Create two variables with the value `True`. Compare them with `==` and `is`.
+4. Create a `Person` class with a name and an age, and implement `__eq__`. Compare two instances with the same values, such as `Person("Jason", 53)`, with `==` and `is`. What changes if you remove `__eq__`?
+5. Create two lists `[1, 2, 3]`. Compare them with `==` and `is`.
+
+| HINT: |
+| :---- |
+| `print(f"{a == b = }, {a is b = }")` shows both results next to the expressions that produced them. |
+
+### Solution
+
+- **`"hello" is "hello"` and `5 is 5` are `True` only by accident.** CPython stores identical literals once in each compiled code object, interns identifier-like strings and caches small ints (up to 1024 on 3.15). Values built at runtime don't share the object: `s = "hel"; s + "lo" is "hello"` and `int("1025") is int("1025")` are both `False`. Use `is` only for singletons (`None`, `True`, `False`, enum members) and `==` for values. Python warns about `x is "literal"` with a `SyntaxWarning`.
+- **Without `__eq__`, `==` falls back to `is`,** so two `Person`s with the same name and age are not equal. Defining `__eq__` also sets `__hash__` to `None`, which makes instances unhashable unless you define `__hash__` too.
+- **Comparing with `True` is only a demonstration.** In real code write `if flag:`, not `if flag == True:` (Ruff's E712) or `if flag is True:`.
+
+## 143: The `in` operator
+
+`in` is the membership operator: `x in container` is `True` when the container holds `x`. `not in` is its negation.
+
+1. Create a list and use `in` and `not in` to check whether it holds a given value.
+2. Create a dictionary and use `in` to check whether it has a given key.
+
+| HINT: |
+| :---- |
+| `in` on a dictionary already checks its keys, so you don't need `.keys()`. |
+
+### Solution
+
+- **`in` means something different for each container.** On a dict it checks the keys; use `.values()` to check the values, and `.items()` to check a `(key, value)` pair. On a string it checks for a substring: `"son" in "Jason"` is `True`.
+- **Lists and tuples are searched one item at a time,** so `in` gets slower as they grow. Sets and dict keys use the hash, so a lookup takes about the same time at any size. Use a set when you check membership often.
+
+## 144: The ternary operator
+
+A conditional expression picks one of two values in a single expression:
+
+```python
+value_if_true if condition else value_if_false
+```
+
+1. Write a function `is_adult(age)` that uses the ternary operator to return `True` when `age` is 18 or over, and `False` otherwise.
+2. Write `is_adult2(age)`, which returns the same result with a simpler expression.
+
+| HINT: |
+| :---- |
+| A comparison such as `age >= 18` already evaluates to a `bool`. |
+
+### Solution
+
+- **`True if condition else False` is just `condition`.** Ruff flags it as SIM210. A ternary is worth it when the two values aren't the result of the test itself, such as `"adult" if age >= 18 else "minor"`.
+
+## 145: A bunch of string methods
+
+Strings are immutable, so string methods never change the string they're called on. They return a new string, a `bool` (the `is*()` methods), an index (`find()`) or a list of strings (`split()`).
+
+| Method | Returns |
+| :----- | :------ |
+| `lower()`, `upper()` | A lowercase or uppercase copy |
+| `title()` | A copy with the first letter of each word capitalized |
+| `replace(old, new)` | A copy with every `old` replaced by `new` |
+| `strip()` | A copy without leading and trailing whitespace |
+| `sep.join(strings)` | The strings joined with `sep` between them |
+| `split(sep)` | A list of the parts between each `sep`; on runs of whitespace if `sep` is omitted |
+| `isalpha()` | `True` if the string is not empty and has only letters |
+| `isalnum()` | `True` if the string is not empty and has only letters and digits |
+| `isdecimal()` | `True` if the string is not empty and has only the digits 0-9 |
+| `islower()`, `isupper()` | `True` if all its letters are lowercase, or uppercase |
+| `startswith(prefix)`, `endswith(suffix)` | `True` if the string starts or ends with it |
+| `find(sub)` | The index of the first `sub`, or `-1` if it isn't there |
+
+Exercise each of these methods with at least one example. For the `is*()` methods, show one case that returns `True` and one that returns `False`.
+
+### Solution
+
+- **`strip(chars)` removes a set of characters, not a substring:** `"www.example.com".strip("w.moc")` is `'example'`. To remove an exact prefix or suffix, use `removeprefix()` and `removesuffix()`.
+- **`find()` returns `-1` when the substring is missing,** and `-1` is a valid index, so `s[s.find(x)]` quietly returns the last character. Use `in` to test for a substring, and `index()` when it must be there: it raises `ValueError` instead.
+- **`title()` capitalizes after any non-letter:** `"they're here".title()` is `"They'Re Here"`. Use `string.capwords()` to split on spaces only.
+
+## 146: `len()` and `in` with strings
+
+`len()` returns the length of a string, and `in` checks whether a string contains a substring.
+
+1. Print the length of a plain string, and of strings with emojis such as 😱 and 🛩️.
+2. Print the result of `"son" in "Jason Isaacs"`, and of an `in` check with emojis.
+
+```
+len("foo") = 3
+len("😱") = 1
+len("🛩️") = 2
+```
+
+| HINT: |
+| :---- |
+| `[hex(ord(c)) for c in s]` lists the code points that make up a string, and `unicodedata.name(c)` names each one. |
+
+### Solution
+
+- **`len()` counts code points, not the characters you see.** `"🛩️"` is U+1F6E9 SMALL AIRPLANE plus U+FE0F VARIATION SELECTOR-16, which asks for the emoji style. Skin tones (`"👍🏽"`, 2), emojis joined with zero-width joiners (`"👨‍👩‍👧"`, 5) and combining accents (`"e\u0301"` shows as `é`, 2) work the same way. The size in bytes is a third count: `len("🛩️".encode())` is 7.
+- **`in` matches code points too,** so `"🛩" in "🛩️"` and `"e" in "e\u0301"` are both `True`.
+
+## 147: Escaping characters within a string
+
+Use an f-string to print an actor's name in double quotes:
+
+```
+"Florence" is an actor
+```
+
+| HINT: |
+| :---- |
+| A `"` ends a double-quoted string. Either quote the string with the other quote type, or escape the quote with a backslash. |
+
+### Solution
+
+- **Doubling only escapes braces:** `{{` and `}}` print `{` and `}` in an f-string. A doubled quote is not an escape in Python: `f""{name}""` is an empty f-string followed by `{name}` outside any string, which is a `SyntaxError`.
+- **Prefer the other quote type to a backslash:** `f'"{name}" is an actor'`. Ruff flags `\"` inside a double-quoted string (Q003), and `ruff format` rewrites the string to whichever quote type needs fewer escapes.
+
+## 148: Indexing and slicing
+
+You can read a single character of a string by its index, or a range of characters with a slice, just as with a list.
+
+Predict the result of each expression, then check your predictions with `assert`:
+
+```python
+name = "foobar"
+name[0]
+name[1]
+name[-1]
+name[-2]
+name[0:2]
+name[3:]
+name[:2]
+name[1:-1]
+```
+
+| HINT: |
+| :---- |
+| Indexes start at 0, and negative indexes count from the end: `-1` is the last character. A slice `[start:stop]` includes `start` but not `stop`. |
+
+### Solution
+
+- **A slice never raises `IndexError`:** `name[10]` raises, but `name[10:]` is `""` and `name[4:2]` is `""`. Python clips the bounds to the string.
+- **A third number is the step:** `name[::2]` is `"foa"` and `name[::-1]` reverses the string, `"raboof"`.
+
+## 149: Checking for alphanumeric strings with `isalnum()`
+
+`s.isalnum()` returns `True` when `s` is not empty and every character in it is a letter or a digit.
+
+Check what `isalnum()` returns for `"123@!"` and `"123asdf"`. Then try an empty string, a string with a space and one with an underscore.
+
+### Solution
+
+- **`isalnum()` accepts any Unicode letter or digit,** not only `A-Z`, `a-z` and `0-9`: `"café"`, `"²"` and the Arabic digit `"٣"` all return `True`. To accept only ASCII, check `s.isascii() and s.isalnum()`.
+- **`_` is not alphanumeric,** so `isalnum()` can't validate identifiers or usernames that allow it. Use `str.isidentifier()` or a regular expression.
+
+## 150: Checking for letters only with `isalpha()`
+
+`s.isalpha()` returns `True` when `s` is not empty and every character in it is a letter.
+
+Check what `isalpha()` returns for `"Homework"` and `"CS101"`. Then try an empty string and a name with a space, such as `"Ana María"`.
+
+### Solution
+
+- **Letters are Unicode letters,** so `"María".isalpha()` is `True`. But spaces, hyphens and apostrophes are not letters: `"Ana María"`, `"Jean-Luc"` and `"O'Brien"` all return `False`. Don't use `isalpha()` alone to validate people's names.
+
+## 151: Checking for numbers with `isnumeric()`
+
+`s.isnumeric()` returns `True` when `s` is not empty and every character in it has a numeric value.
+
+1. Ask for the user's age and print the year they were born. Use `isnumeric()` to reject input that isn't a number.
+2. Check what `isnumeric()` returns for a decimal number (`"1.23"`), a number in scientific notation (`"1e3"`) and a negative number (`"-123"`).
+
+```
+Enter your age: 30
+You were born in 1996.
+```
+
+### Solution
+
+- **`isnumeric()` accepts more than `int()` does.** Superscripts (`"²"`), fractions (`"½"`) and Roman numerals (`"Ⅻ"`) are numeric, so they pass the check and then make `int()` raise `ValueError`. `isdecimal()` matches the digits `int()` accepts, but the reliable way is to call `int()` and catch `ValueError` (see 152).
+- **Signs, decimal points and exponents are not numeric characters,** so `"-123"`, `"1.23"` and `"1e3"` all return `False`, although `int()` or `float()` can parse them.
+
+## 152: Converting strings to numbers
+
+`int(text)` and `float(text)` build a number from a string, and raise `ValueError` when the string isn't one.
+
+Ask the user for a number and convert it. Use a `try`/`except`/`else` block: handle the `ValueError` in `except`, and use the number in `else`.
+
+```
+Type a number of your choice: 3.5
+num = 3.5 (float)
+Type a number of your choice: abc
+Could not convert: could not convert string to float: 'abc'
+```
+
+### Solution
+
+- **`int()` doesn't accept a decimal string:** `int("3.5")` raises `ValueError`. To get an `int` for `"42"` and a `float` for `"3.5"`, try `int()` first and fall back to `float()`.
+- **`float()` accepts more than digits:** surrounding whitespace (`" 3.5 "`), underscores (`"1_000"`), exponents (`"1e3"`), and also `"nan"` and `"inf"`. Use `math.isfinite()` to reject the last two when you need a real number.
+
+## 153: Concatenating f-strings into a single string
+
+Given this dictionary of font settings:
+
+```python
+settings = {
+    "font_size": "large",
+    "font": "Arial",
+    "color": "black",
+    "align": "center",
+}
+```
+
+Build the following string from several f-strings:
+
+```
+font-size=large, font=Arial, color=black, align=center
+```
+
+| HINT: |
+| :---- |
+| Python joins string literals that sit next to each other, f-strings included: `"a" "b"` is `"ab"`. Wrap them in parentheses to spread them over several lines. |
+
+### Solution
+
+- **Adjacent literals are joined when the code is compiled,** with no `+` and no runtime cost. The same rule turns a missing comma in a list into a silent bug: `["a" "b", "c"]` has two items, `"ab"` and `"c"`. Ruff flags it as ISC001 when the strings are on one line.
+- **For any number of keys,** build the parts in a generator and join them: `", ".join(f"{key.replace('_', '-')}={value}" for key, value in settings.items())`.
+
+## 154: Truthiness rules
+
+Any object can be used where Python expects a `bool`, such as in an `if` or with `and`/`or`. Python then tests its *truth value*: the object is *truthy* or *falsy*.
+
+- Numbers are falsy only when they are zero: `0`, `0.0`, `0j`.
+- Strings are falsy only when empty: `""`.
+- Lists, tuples, sets and dictionaries are falsy only when empty.
+- `None` is always falsy.
+
+`isinstance(value, bool)` checks whether a value *is* a `bool`, which is different from what it tests as.
+
+Write a program that shows each rule with a falsy and a truthy example, and prints the type and truth value of each:
+
+```
+arg = 0 of type int is False
+arg = '' of type str is False
+arg = [''] of type list is True
+```
+
+| HINT: |
+| :---- |
+| `bool(value)` returns the truth value that `if value:` would use. |
+
+### Solution
+
+- **Some truthy values look empty:** `"0"`, `" "`, `[""]` and `float("nan")` are all truthy. Only zero, empty containers, `None` and `False` are falsy, plus objects whose `__bool__` returns `False` or whose `__len__` returns `0`.
+- **`bool` is a subclass of `int`:** `isinstance(True, int)` is `True` and `True + True` is `2`, but `isinstance(1, bool)` is `False`. To accept a number but not a `bool`, check for `bool` first.
+
+## 155: `any()` and `all()`
+
+`any()` and `all()` take an iterable and test the truth value of its items:
+
+- `any(items)` returns `True` if at least one item is truthy.
+- `all(items)` returns `True` if every item is truthy.
+
+Write a program that shows when each returns `True` and `False`, including with an empty iterable.
+
+| HINT: |
+| :---- |
+| Pass a generator expression to test a condition on each item: `any(n > 10 for n in numbers)`. |
+
+### Solution
+
+- **An empty iterable:** `any([])` is `False`, because no item is truthy, and `all([])` is `True`, because no item is falsy. Check for emptiness yourself when "all of nothing" shouldn't count as a pass.
+- **Pass a generator, not a list:** `any(n > 10 for n in numbers)` stops at the first match, while `any([n > 10 for n in numbers])` builds the whole list first. Ruff flags the list version as C419.
+- **They always return a `bool`,** unlike `or` and `and`, which return one of their operands (see 141).
+
+## 156: Hello, enums
+
+An enum is a class whose members are named constants: readable names bound to fixed values.
+
+1. Create an enum `State` with the members `DISABLED`, with value `0`, and `ENABLED`, with value `1`.
+2. Get a member in three ways: by attribute (`State.ENABLED`), by value (`State(1)`) and by name (`State["ENABLED"]`).
+3. Read a member's value with `.value`.
+4. Use `list()` to get all the members, and `len()` to count them.
+
+```
+State.ENABLED = <State.ENABLED: 1>
+State(1) = <State.ENABLED: 1>
+State['ENABLED'] = <State.ENABLED: 1>
+```
+
+### Solution
+
+- **A member is not its value:** `State.DISABLED == 0` is `False`, and every member is truthy, even `State.DISABLED`, whose value is `0`. Compare members with `is`, since each member is a single object, or compare `.value`. `IntEnum` makes members compare equal to their `int` values when you need that.
+- **Lookups fail differently:** `State(5)` raises `ValueError` and `State["X"]` raises `KeyError`. `.name` gives back the string that `State[...]` takes.
+
+## 157: Emulating constants with enums
+
+Python has no constants: any name can be rebound. An `Enum` member, though, can't be reassigned.
+
+1. Define an `Enum` named `Constants` with the members `WIDTH`, with value `1024`, and `HEIGHT`, with value `768`, and print their values.
+2. Show that assigning to `Constants.WIDTH` fails.
+3. Compare this with the naming convention, a module-level `WIDTH = 1024` in capitals: what stops someone from changing each one?
+
+```
+Constants.WIDTH.value = 1024
+Constants.HEIGHT.value = 768
+Expected exception: cannot reassign member 'WIDTH' (AttributeError)
+```
+
+### Solution
+
+- **`typing.Final` is the usual answer:** `WIDTH: Final = 1024` keeps the plain value, so you don't need `.value`, and the type checker reports any reassignment. Pyrefly says `Cannot assign to variable WIDTH because it is marked final`. The check is static: at runtime, the value can still be changed.
+- **Enums are for related choices, not unrelated constants:** members with equal values become aliases. With `WIDTH = 1024` and `HEIGHT = 1024`, `Constants.HEIGHT is Constants.WIDTH` is `True` and `len(Constants)` is `1`.
+
+## 158: Using `input()` and `getpass()`
+
+`input()` reads a line from the user and shows what they type. `getpass.getpass()` reads a line without showing it, for passwords and other secrets.
+
+Write a program with a vault of usernames and secrets. Ask for a username with `input()` and its secret with `getpass()`, and keep asking until both are right or the user runs out of attempts. After the last failed attempt, tell the user that the account is locked.
+
+```
+Try 1/3:
+Type your username: inma
+Type your favorite color (hidden):
+Hello, inma! You're in!
+```
+
+| HINT: |
+| :---- |
+| A `for` loop's `else` block runs only when the loop ends without `break`: that is, when every attempt failed. |
+
+### Solution
+
+- **`getpass()` needs a terminal to hide the input.** With piped input, as in a script or a test, it emits `GetPassWarning: Can not control echo on the terminal` and falls back to a normal, echoing read.
+- **Real code doesn't store secrets in plain text:** it stores a salted hash, such as one from `hashlib.scrypt()`, and compares with `hmac.compare_digest()`, which takes the same time however many characters match.
+

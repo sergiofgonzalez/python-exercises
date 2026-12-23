@@ -249,3 +249,73 @@ Give each `Order` its own items list, and make `Money` immutable and usable as a
   A hand-written `__init__` with a `None` sentinel also passes the tests, but it throws away what `@dataclass` generates for you. You have to keep it in step with the fields by hand, and a renamed parameter (`id_` for `id`) makes `Order(id=1)` fail while `repr()` still prints `id=1`. Use the `None` sentinel in plain functions and classes, and `default_factory` in dataclasses.
 - **`Money`, `frozen=True`**: assigning to a field raises `FrozenInstanceError`. It also makes instances hashable: a plain `@dataclass` generates `__eq__` and sets `__hash__` to `None`, because a mutable object whose hash depends on its fields could get lost in a dict. With `frozen=True`, `@dataclass` generates a `__hash__` from the fields, so equal instances find the same dict entry.
 - **Tests**: the type checker rejects `m.amount = 5` on a frozen dataclass, which is exactly what the test checks at runtime, so a targeted `# pyrefly: ignore[read-only]` is the right call.
+
+## 021: Dunders
+
+Warm-up dunder1: `__eq__`, `__hash__`, `__len__`, `__getitem__`
+
+Make `Card` work in sets and comparisons, and make `Deck` behave like a sequence. Also, rewrite the test using pytest and add type hints when necessary.
+
+### Solution
+
+- **`Deck`, `collections.abc.Sequence`**: write `__len__` and `__getitem__`, and the ABC's mixin methods give you `__iter__`, `__contains__`, `__reversed__`, `index` and `count`. `isinstance(deck, Sequence)` is also true:
+
+  ```python
+  class Deck(Sequence[Card]):
+      def __len__(self) -> int: ...
+      def __getitem__(self, i): ...
+  ```
+
+  Even without the ABC, a hand-written `__iter__` isn't needed. When a class has no `__iter__`, `for` and `in` fall back to calling `__getitem__(0)`, `__getitem__(1)` and so on until `IndexError`.
+- **`__getitem__`, `@typing.overload`**: a return type of `Card | list[Card]` makes every caller narrow the result, so the type checker rejects `deck[0].rank`. Overloads tie each argument type to its return type:
+
+  ```python
+  @overload
+  def __getitem__(self, i: int) -> Card: ...
+  @overload
+  def __getitem__(self, i: slice) -> list[Card]: ...
+  ```
+- **Hashing a mutable object**: `__hash__` uses `rank` and `suit`, but both can be reassigned. If a card changes after it goes into a set or becomes a dict key, its hash changes and the lookup misses it. Make the fields read-only, for example with `__slots__` and properties. A `@dataclass(frozen=True)` (see 020) would generate a different repr, `Card(rank='A', suit='♠')`, so you would keep your own `__repr__`.
+- **`__eq__` and `__hash__`**: returning `NotImplemented` for a non-`Card` lets Python try the other operand and then fall back to identity, so `==` returns `False`. Hashing the `(rank, suit)` tuple keeps `__hash__` consistent with `__eq__`.
+- **Tests**: rewrite only the syntax. Writing `{Card(...) == Card(...), Card(...)}` instead of the original three cards builds `{True, Card(...)}`, which has 2 elements whether or not `Card` is hashable, so the test checks nothing.
+
+## 022: Inheritance
+
+Warm-up inheritance1: `super()`, abstract base classes
+
+Make `Animal` abstract, fix `Dog.__init__`, and make `Puppy` reuse `Dog.speak()`. Also, rewrite the test using pytest and add type hints when necessary.
+
+### Solution
+
+- **`Animal`, `ABC` and `@abstractmethod`**: inheriting from `ABC` alone doesn't block instantiation. Python raises `TypeError` only while the class still has an abstract method left, so `speak()` must be marked `@abstractmethod`. A subclass that doesn't implement it can't be instantiated either.
+- **`super()`**: `Dog.__init__` never called `Animal.__init__`, so `dog.name` didn't exist. `super().__init__(name)` fixes it. In `Puppy.speak()`, `super().speak()` looks up `Dog.speak` at call time, which is why the test that patches `Dog.speak` sees `"yip! WOOF"`. A hard-coded `"yip! woof"` would fail it.
+- **`@typing.override`** (3.12+): mark `Dog.speak` and `Puppy.speak` with it. The type checker then reports an error if the base method is renamed or removed and the override silently stops overriding anything:
+
+  ```python
+  @override
+  def speak(self) -> str: ...
+  ```
+
+## 023: Properties
+
+Warm-up properties1: `@property` with validation
+
+Make `fahrenheit` always match `celsius`, for reading and writing, and reject temperatures below absolute zero. Also, rewrite the test using pytest and add type hints when necessary.
+
+### Solution
+
+- **Store one value and compute the other:** keeping both `_celsius` and `_fahrenheit` gives two sources of truth that every setter must keep in sync. Store only Celsius, and make `fahrenheit` a computed property:
+
+  ```python
+  @property
+  def fahrenheit(self) -> float:
+      return self._to_fahrenheit(self._celsius)
+
+  @fahrenheit.setter
+  def fahrenheit(self, value: float) -> None:
+      self.celsius = self._to_celsius(value)
+  ```
+
+  The two can't disagree, because there is only one stored value.
+- **Setters call other setters:** a first version of the Fahrenheit setter wrote `_celsius` directly, so `t.fahrenheit = -1000` set the temperature to -573 °C with no error. Assigning to `self.celsius` runs its validation. `__init__` does the same, which is why `Temperature(-300)` raises too.
+- **`pytest.raises(..., match=...)`:** a bare `pytest.raises(ValueError)` passes for any `ValueError`, including one from a bug. `match=` checks the message with a regular expression, so escape values with special characters, such as the `.` in `-273.15`, with `re.escape()`, or match a shorter fragment such as `"below"`. Ruff flags the bare form as PT011, so add `match=` instead of silencing it.
