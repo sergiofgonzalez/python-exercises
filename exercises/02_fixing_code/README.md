@@ -319,3 +319,47 @@ Make `fahrenheit` always match `celsius`, for reading and writing, and reject te
   The two can't disagree, because there is only one stored value.
 - **Setters call other setters:** a first version of the Fahrenheit setter wrote `_celsius` directly, so `t.fahrenheit = -1000` set the temperature to -573 °C with no error. Assigning to `self.celsius` runs its validation. `__init__` does the same, which is why `Temperature(-300)` raises too.
 - **`pytest.raises(..., match=...)`:** a bare `pytest.raises(ValueError)` passes for any `ValueError`, including one from a bug. `match=` checks the message with a regular expression, so escape values with special characters, such as the `.` in `-273.15`, with `re.escape()`, or match a shorter fragment such as `"below"`. Ruff flags the bare form as PT011, so add `match=` instead of silencing it.
+
+## 024: Generators
+
+Warm-up generators1: generator functions and laziness
+
+Implement `countdown()` and `fibonacci()` as generators, and make `read_records()` lazy and skip blank and comment lines. Also, rewrite the test using pytest and add type hints when necessary.
+
+### Solution
+
+- **Generators**: `yield` turns a function into a generator, which produces one value at a time and runs only when asked. Building a `list` and returning it, as the original `read_records()` did, reads all the input first, so the laziness test fails on the exploding second item. `yield from range(n, 0, -1)` and an infinite `while True: yield a` cover the other two.
+- **Accept an `Iterable`, not a `list`**: typing `lines` as `list[str]` made Pyrefly reject the test's `itertools.chain`, and the error was silenced with `# pyrefly: ignore[bad-argument-type]`. A lazy function should accept anything you can loop over, such as a file, a generator or a list, and the type hint should say so:
+
+  ```python
+  def read_records(lines: Iterable[str]) -> Iterator[Record]: ...
+  ```
+
+  Then the suppression isn't needed. `Iterator[T]` is enough as the return type of a generator that only yields. Use `Generator` when it also uses `send()` or `return`s a value.
+- **`TypedDict` for dict records**: `dict[str, int | str]` tells callers that `record["age"]` might be a `str`. A `TypedDict` gives each key its own type and still compares equal to plain dicts:
+
+  ```python
+  class Record(TypedDict):
+      name: str
+      age: int
+  ```
+- **Blank lines**: `if not line` skips only `""`. A line of spaces, or a blank line read from a file (which is `"\n"`), gets through and breaks the unpacking. Strip the line first: `line = line.strip()`.
+
+## 025: Iterators
+
+Warm-up iterators1: iterables vs iterators
+
+Make `Countdown` iterable more than once, including in nested loops. Also, rewrite the test using pytest and add type hints when necessary.
+
+### Solution
+
+- **Iterable vs iterator**: an *iterable* has `__iter__`, which returns a new iterator. An *iterator* has `__next__`, keeps its position, and stays used up once it raises `StopIteration`. `for x in c` calls `iter(c)` once and then `next()` on the result, never on `c`. The original `__iter__` returned `self`, so every loop shared one position stored on the object: the second `list(c)` was `[]`, and the inner loop used up the outer one, giving `[(2, 1)]`.
+- **A generator `__iter__` is the fix, and `Countdown` needs no `__next__`**: a function that contains `yield` returns a new generator object on each call, and a generator *is* an iterator, with its own `__next__` and its own position in its local variables. `Countdown` only has to be iterable, and each loop gets its own iterator (`iter(c) is iter(c)` is `False`):
+
+  ```python
+  def __iter__(self) -> Iterator[int]:
+      yield from range(self.start, 0, -1)
+  ```
+
+  `Iterator[int]` is the usual return type for `__iter__`. `Generator` adds `send()` and a return value, which aren't used here.
+- **No position on the iterable**: the original `self.current` was the bug. The iterable should store only what defines it (`start`), and every bit of iteration state should live in the iterator.

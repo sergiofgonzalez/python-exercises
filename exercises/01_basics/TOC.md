@@ -27,6 +27,17 @@
 - [098: `map` as an iterable](098_function_map_as_iterable.py)
 - [099: Hello, closures](099_function_closures.py)
 - [100: Weird function signatures](100_function_weird_signatures.py)
+- [159: How Python passes arguments](159_function_pass_by_assignment.py)
+- [160: Returning multiple values](160_function_return_multiple_values.py)
+- [161: Nested functions and `nonlocal`](161_function_nested_funcs_nonlocal.py)
+- [162: Keyword-only parameters with `*`](162_function_star_signature.py)
+- [163: Mutable default arguments](163_function_default_args_gotchas.py)
+- [164: Partial functions](164_function_partial.py)
+- [165: Adding a default value with `partial`](165_function_partial_default_values.py)
+- [166: Memoization with `@cache`](166_function_cache_memoization.py)
+- [167: Function overloading with `@singledispatch`](167_function_overloading_singledispatch.py)
+- [168: Ignoring positional arguments with `*_`](168_function_ignore_positional.py)
+- [169: Using `...` (`Ellipsis`)](169_function_ellipsis.py)
 
 ## Numbers
 
@@ -36,6 +47,8 @@
 ## Built-in functions
 
 - [026: Special functions `bit_length()` and `id()`](026_builtin_id_and_bit_length.py)
+- [182: Hello, `type()`](182_builtin_type.py)
+- [183: Hello, `dir()`](183_builtin_dir.py)
 
 ## Lists
 
@@ -111,6 +124,7 @@
 
 - [065: Creating and iterating over ranges](065_range_basics.py)
 - [066: Materializing ranges](066_range_materializing.py)
+- [170: Ranges with a step](170_range_step.py)
 
 ## Comprehensions
 
@@ -218,3 +232,23 @@
 ## Command-line input
 
 - [158: Using `input()` and `getpass()`](158_cli_input_getpass.py)
+
+## Loops
+
+- [171: `enumerate()` in loops](171_loop_enumerate.py)
+- [172: `break` and `continue`](172_loop_break_continue.py)
+
+## Variables
+
+- [173: Global variables](173_variable_scope_globals.py)
+- [174: `nonlocal` variables](174_variable_scope_nonlocal.py)
+
+## Decorators
+
+- [175: Hello, decorators](175_decorator_intro.py)
+- [176: Decorating functions with arguments](176_decorator_fn_with_args.py)
+- [177: Timing a function with a decorator](177_decorator_logtime.py)
+- [178: A generic `@monitor` decorator](178_decorator_monitor.py)
+- [179: Decorators with arguments](179_decorator_with_params.py)
+- [180: Preserving metadata with `functools.wraps`](180_decorator_preserve_doc.py)
+- [181: `functools.wraps` in a decorator with arguments](181_decorator_with_args_preserve.py)

@@ -2585,3 +2585,593 @@ Hello, inma! You're in!
 - **`getpass()` needs a terminal to hide the input.** With piped input, as in a script or a test, it emits `GetPassWarning: Can not control echo on the terminal` and falls back to a normal, echoing read.
 - **Real code doesn't store secrets in plain text:** it stores a salted hash, such as one from `hashlib.scrypt()`, and compares with `hmac.compare_digest()`, which takes the same time however many characters match.
 
+## 159: How Python passes arguments
+
+Python passes every argument as a reference to an object, by assignment: the parameter becomes a new name for the caller's object. So what a function does to the object depends on whether it *mutates* it or *rebinds* the parameter.
+
+Write a function that receives an argument, prints its value and `id()`, changes it, and prints them again. Call it with an `int`, a `str`, a `tuple`, a `list` and an instance of a `Person` class of your own, and print the value and `id()` before and after each call.
+
+```
+Before: arg = 5 (0x103939548)
+>>> Received: arg = 5 (0x103939548)
+>>> Returned: arg = 10 (0x1039395e8)
+After: arg = 5 (0x103939548)
+```
+
+| HINT: |
+| :---- |
+| Also pass a `list` and rebind it inside the function with `arg = [...]`. Does the caller see the change? |
+
+### Solution
+
+- **Python isn't pass-by-reference:** assigning to a parameter, as `arg *= 2` on an `int` does, rebinds only the local name. The caller's variable never changes and nothing is "restored". Only mutation (`arg[1] = ...`, `arg.name = ...`) reaches the caller.
+- **Immutable types only feel like pass-by-value:** they have no methods that mutate them, so every "change" is a rebinding.
+- **`id()` is a memory address only in CPython:** the language promises only that it's unique among objects that exist at the same time.
+
+## 160: Returning multiple values
+
+A function returns several values by returning one tuple, and the caller can unpack that tuple into separate names.
+
+Write a function that returns three values, and unpack its result into three variables in the caller:
+
+```python
+first, second, third = get_values()
+```
+
+| HINT: |
+| :---- |
+| Also try unpacking the result into two names, and into `first, *rest`. What happens in each case? |
+
+### Solution
+
+- **The commas make the tuple, not the parentheses:** `return a, b, c` and `return (a, b, c)` both return a single tuple.
+- **For more than two or three values, return a `NamedTuple` or a `@dataclass`:** the caller then reads `stats.mean` instead of remembering what `stats[2]` holds.
+
+## 161: Nested functions and `nonlocal`
+
+A function defined inside another one can read the outer function's variables. To assign to one of them, it must declare it with `nonlocal`.
+
+Write a function `count()` that sets a variable `count` to 0, defines a nested function that increments `count` and returns its new value, and returns that nested function. Call the returned function a few times from `main()`:
+
+```
+cnt() = 1
+cnt() = 2
+cnt() = 3
+```
+
+| HINT: |
+| :---- |
+| Remove the `nonlocal` line and run it again. Then call `count()` twice: do the two counters share their value? |
+
+### Solution
+
+- **Without `nonlocal`, `count += 1` raises `UnboundLocalError`:** any assignment in a function makes the name local to it, so the nested function tries to read a local `count` that has no value yet.
+- **Reading and mutating don't need `nonlocal`:** only rebinding the name does. A nested function can call `items.append(x)` on an outer list without it.
+- **Each call to the outer function creates a new closure:** two counters keep separate values.
+
+## 162: Keyword-only parameters with `*`
+
+A bare `*` in a signature makes every parameter after it keyword-only: callers must pass it by name. `list.sort()` is declared as `sort(*, key=None, reverse=False)`, so `numbers.sort(reverse=True)` works and `numbers.sort(None, True)` doesn't.
+
+1. Sort a list of numbers with no arguments, with `reverse=True`, and with positional arguments. Check that the last one fails.
+2. Write a `Task` class whose initializer takes a title, a description and an urgency. Outside the class, write `complete_task(task, *, note="")`, which sets the task's status to `"completed"` and stores the note. Complete a task and print it before and after:
+
+```
+Before: Task(title='dinner', description='prepare dinner', urgency=2, status=<TaskStatus.PENDING: 'pending'>, completion_note='')
+After: Task(title='dinner', description='prepare dinner', urgency=2, status=<TaskStatus.COMPLETED: 'completed'>, completion_note="tasted it and it's delicious")
+```
+
+| NOTE: |
+| :---- |
+| *Parameters* are the names in a function's definition; *arguments* are the values passed when calling it. |
+
+| HINT: |
+| :---- |
+| Also call `complete_task(task, "a note")`. What error do you get, and why is it better than silently accepting it? |
+
+### Solution
+
+- **Keyword-only parameters don't need a default:** `def complete_task(task, *, note)` makes `note` required *and* keyword-only.
+- **`/` is the opposite of `*`:** parameters before it are positional-only, as in `len(obj, /)`.
+
+## 163: Mutable default arguments
+
+Write a `Task` class with a title, a description and an urgency, and a function `complete_task(task, group=[])` that marks the task as completed, appends its title to `group` and returns `group`. The default `[]` is meant to give each call a new empty list when the caller doesn't pass one.
+
+Create three tasks, `Homework`, `Videogames` and `Movies`, and print each returned group with its `id()`:
+
+1. Complete `Homework`, passing a list `boring_tasks = []`.
+2. Complete `Videogames` without passing a list.
+3. Complete `Movies` without passing a list.
+
+```
+group1 = ['Homework'] (0x1080eabc0)
+group2 = ['Videogames'] (0x10810e380)
+group3 = ['Videogames', 'Movies'] (0x10810e380)
+```
+
+Explain why `Videogames` shows up in the third group, then fix `complete_task()` so that each call without a list gets its own new list.
+
+| HINT: |
+| :---- |
+| Print `complete_task.__defaults__` before and after the calls. Then try an immutable default, such as `group: tuple[str, ...] = ()` with `group += (task.title,)`: does it have the same problem? |
+
+### Solution
+
+- **A default value is evaluated once, when the `def` statement runs**, not on every call. Python stores that object in `complete_task.__defaults__`, and every call that omits `group` gets *that same object*. That's why the second and third groups have the same `id()`.
+- **The default is shared, so mutating it leaks into later calls.** `group.append(...)` changes the shared list in place, so the next call starts from a list that already holds `Videogames`.
+- **Immutable defaults are shared too, but they can't be changed.** `group += (task.title,)` on a tuple, or `n += 1` on an `int`, *rebinds* the local name to a new object, as in exercise 159. The default object in `__defaults__` stays as it was, so the next call starts clean.
+- **The fix: default to `None` and create the object inside the function:** `if group is None: group = []`. Use `is None`, not `if not group:`. Otherwise an empty list the caller passes in is falsy, gets replaced by a new list, and the caller's list never sees the append.
+- **Dataclasses have the same issue with fields:** `items: list[str] = []` raises a `ValueError`; use `field(default_factory=list)`.
+
+## 164: Partial functions
+
+A generic function with many parameters gets verbose when most calls repeat the same arguments. Write `run_stats_model(dataset, model, output_path)`, which returns some statistics (a placeholder is fine), and call it for several datasets:
+
+```python
+run_stats_model("dataset_a1", "model_a", "project_a/stats/")
+run_stats_model("dataset_a2", "model_a", "project_a/stats/")
+run_stats_model("dataset_b1", "model_b", "project_b/stats/")
+```
+
+Remove the repetition in two ways:
+
+1. A wrapper function, `run_stats_model_a(dataset)`, that calls `run_stats_model()` with the model and the path fixed, and returns its result.
+2. `functools.partial()`, which builds the same kind of function without writing a `def`.
+
+| HINT: |
+| :---- |
+| A `partial` object exposes what it fixed in `.func`, `.args` and `.keywords`. Also try passing the model again when you call it, by name and by position. |
+
+### Solution
+
+- **Arguments fixed by keyword can still be overridden by keyword:** `run_a("d", model="model_b")` uses `model_b`. Passing it by position instead raises `TypeError: ... got multiple values for argument 'model'`.
+- **`partial()` doesn't copy the fixed arguments:** if you fix a mutable object, every call shares it, as with the mutable defaults in exercise 163.
+
+## 165: Adding a default value with `partial`
+
+`partial()` can give a parameter a default value that the original function doesn't have. Use it to build `square()` from the built-in `pow(base, exp)`, and test it:
+
+```
+square(5) = 25
+```
+
+| HINT: |
+| :---- |
+| Call `square(5, exp=3)`. Then try building `square` with `partial(pow, 2)` instead. What does each one return? |
+
+### Solution
+
+- **An argument fixed by keyword is only a default:** `square(5, exp=3)` returns `125`. To really lock the exponent, write a function: `def square(x): return x ** 2`.
+- **Positional arguments are fixed from the left:** `partial(pow, 2)` fixes `base`, not `exp`, so it computes powers of two: `partial(pow, 2)(5)` is `32`.
+
+## 166: Memoization with `@cache`
+
+*Memoization* stores a function's results by argument, so a repeated call returns the stored result instead of computing it again. The `@cache` decorator from `functools` adds it to any function.
+
+Write a recursive `fib(n)` that returns the n-th Fibonacci number, and time how long it takes to compute the first 40 with `time.perf_counter()`. Then write a version decorated with `@cache` and time it too. What's the difference?
+
+```
+fib_recursive, first 40: 8.201 s
+fib_recursive_cached, first 40: 22.375 µs
+```
+
+| HINT: |
+| :---- |
+| A function decorated with `@cache` has `.cache_info()` and `.cache_clear()`. Print the first after the timing: how many calls were hits? |
+
+### Solution
+
+- **Why it's so much faster:** the plain recursive version computes the same values over and over. `fib(40)` calls `fib(38)` twice, `fib(37)` three times, and so on, so the work grows exponentially. With `@cache`, each `n` is computed once: 40 misses, and every other call is a hit.
+- **`cache(fib)` doesn't speed up the recursion:** the recursive calls inside `fib` look up the global name `fib`, which is still the uncached function, so only the outer call is stored. That's why the cached version is a separate function decorated with `@cache`, or the same name rebound: `fib = cache(fib)`.
+- **The cache lives as long as the program:** a second timing measures cache lookups, not the computation. Call `.cache_clear()` before timing again.
+- **Arguments must be hashable,** because they're used as dictionary keys, and the cache grows without limit. Use `@lru_cache(maxsize=...)` to cap it.
+
+## 167: Function overloading with `@singledispatch`
+
+Python has no function overloading, but `@singledispatch` from `functools` gets close: you write one base function and register an implementation for each type, and Python picks one by the type of the first argument.
+
+Write a function `process(data)` that prints the data when it's a `str`, an `int` or a `list`, and prints its type name otherwise:
+
+```
+data = 'hello'
+data = 55
+data = ['hello', 55]
+type = dict
+```
+
+| HINT: |
+| :---- |
+| The base function, decorated with `@singledispatch`, is the fallback. Register the other implementations with `@process.register`, and give the type in the first parameter's annotation. |
+
+### Solution
+
+- **Don't give an implementation the base function's name:** `@process.register` returns the plain function, so `def process(...)` rebinds `process` to it and the dispatcher is gone. Every call then runs that implementation, whatever the type. Name implementations `_`, since you only ever call the base name.
+- **Dispatch follows the class hierarchy:** `bool` is a subclass of `int`, so `process(True)` uses the `int` implementation. Register `bool` separately to treat it differently. `process.dispatch(bool)` shows which implementation a type gets.
+- **Register plain classes:** `list[str]` isn't a class, so annotating with it raises `TypeError`. Use `list`. Since 3.11, a union such as `str | int | list` registers each type.
+- **Only the first argument counts:** for methods, where the first argument is `self`, use `functools.singledispatchmethod`.
+
+## 168: Ignoring positional arguments with `*_`
+
+A parameter `*_` accepts any number of positional arguments and signals that the function doesn't use them. It's common in callbacks that must accept arguments they don't need.
+
+Write a function `foo(*_)`, and call it with no arguments, with one, and with several. Then call it with a keyword argument:
+
+```
+>>> foo()
+>>> foo()
+>>> foo()
+As expected: foo() got an unexpected keyword argument 'rebuild'
+```
+
+| HINT: |
+| :---- |
+| What would you add to the signature so that `foo(rebuild=True)` is ignored too? |
+
+### Solution
+
+- **`_` is a normal name:** inside the function, `_` is a tuple with the arguments. Naming it `_` is only a convention that tells readers, and linters, that it's unused on purpose.
+- **`**_` ignores keyword arguments:** `def foo(*_, **_kwargs)` accepts any call. Two parameters can't share a name, so the second needs its own name, such as `_kwargs`.
+- **A typical use is a callback with a fixed signature:** `signal.signal()` calls its handler with `(signum, frame)`, so `def on_exit(*_)` accepts both when it needs neither.
+- **`Callable[[int, str, bool], None]` means three *positional* arguments:** a callback whose `bool` is keyword-only (after a `*`) doesn't match it, and calling it positionally raises `TypeError`. Describing keyword parameters in a callback type needs a `typing.Protocol` with a `__call__` method.
+
+## 169: Using `...` (`Ellipsis`)
+
+`...` is a built-in constant, `Ellipsis`. It has three common uses around functions:
+
+```python
+def fn_stub() -> None: ...                   # 1. placeholder body
+numbers: tuple[int, ...]                     # 2. a tuple of any length
+def fn(a: int, b: int, foo: Callable[..., int]) -> None: ...  # 3. any arguments
+```
+
+1. Write `fn_stub()` with `...` as its body. Does the module still run? What does calling it return?
+2. Use `tuple[int, ...]` in a type hint, and check that a tuple of 0, 1 or 2 ints is accepted and a tuple of strings is rejected by the type checker.
+3. Write `fn(a, b, foo)`, with `foo` typed as `Callable[..., int]`, and call it with a function.
+
+| HINT: |
+| :---- |
+| With `Callable[..., int]`, try calling `foo` with arguments it can't take. Does the type checker notice? |
+
+### Solution
+
+- **`...` is a value, not syntax for "nothing":** `... is Ellipsis` is `True`. As a function body, it's an expression statement that does nothing, so the function returns `None`. A docstring alone is also a valid body.
+- **`tuple[int, ...]` vs `tuple[int, int]`:** the first is any number of ints, the second exactly two. `list[int]` needs no `...`, because a list type never fixes its length.
+- **`Callable[..., int]` turns off argument checking:** the type checker accepts any call to `foo`, right or wrong, and only checks that it returns an `int`. Use it only when the arguments really vary; otherwise list them, as in `Callable[[int, int], int]`.
+
+## 170: Ranges with a step
+
+Create a range of the numbers from 0 to 100 (excluded) in steps of 10, and print them in a loop:
+
+```
+0
+10
+...
+90
+```
+
+### Solution
+
+- **`range()` takes positional arguments only:** `range(0, 100, step=10)` raises `TypeError: range() takes no keyword arguments`. Many built-ins have positional-only parameters, written `range(start, stop, step, /)` in their signature. With a step, you also have to give `start`, even when it's 0.
+- **A step beats filtering:** `range(0, 10, 2)` yields the even numbers directly, without generating every number and testing `n % 2 == 0`, as in 065.
+
+## 171: `enumerate()` in loops
+
+Loop over the numbers from 50 to 55 (excluded) and print each one with its position, using `enumerate()`:
+
+```
+0: 50
+1: 51
+2: 52
+3: 53
+4: 54
+```
+
+### Solution
+
+- **`enumerate()` replaces `range(len(...))`:** it yields `(index, item)` pairs from any iterable, including ones that have no `len()`, such as generators. `enumerate(items, start=1)` counts from 1.
+
+## 172: `break` and `continue`
+
+`break` leaves the loop, and `continue` skips the rest of the current iteration and goes to the next one.
+
+Loop over `[1, 2, 3, 4, 5]` and:
+
+- skip the items divisible by 3,
+- stop at 4,
+- print every other item:
+
+```
+processing n = 1
+processing n = 2
+```
+
+### Solution
+
+- **Loops have an `else` block that runs only if the loop ends without `break`:** it's the idiomatic way to handle "searched everything and found nothing", without a flag variable. With a stop value that isn't in the list, the `else` would run.
+- **`break` only leaves the innermost loop:** to leave nested loops at once, move them into a function and `return`.
+
+## 173: Global variables
+
+A variable assigned outside any function is a *global* (module-level) variable. Any function can read it, but assigning to it inside a function creates a new local variable instead, unless the function declares the name with `global`.
+
+Write a program with a global variable `name`, and:
+
+1. Read it and change it outside any function.
+2. Read it inside `main()`.
+3. Try to assign to it inside a function. What happens, and what happens to the reads before the assignment?
+4. Write `update_global()`, which assigns to it using `global`, call it from `main()`, and check the new value.
+
+| HINT: |
+| :---- |
+| Put step 3 in its own function that prints `name` and then assigns to it, and call it inside a `try`. |
+
+### Solution
+
+- **An assignment anywhere in a function makes the name local to the whole function:** Python decides this when it compiles the function, so a read *before* the assignment fails with `UnboundLocalError: cannot access local variable 'name' where it is not associated with a value`. It doesn't fall back to the global.
+- **Mutating doesn't need `global`; only rebinding does:** a function can call `items.append(x)` on a global list without declaring it, as with `nonlocal` in 161 and the mutate-vs-rebind rule in 159.
+- **Name globals that change in lowercase:** UPPER_CASE tells readers a name is a constant. A global that `update_global()` rebinds isn't one.
+- **Prefer parameters and return values to `global`:** a function that rebinds a global is harder to test and reason about. Ruff flags it as PLW0603, which is fine to silence in an exercise about `global`.
+
+## 174: `nonlocal` variables
+
+A nested function can read the variables of the function that contains it. To assign to one of them, it must declare the name with `nonlocal`, which works like `global`, but for the enclosing function's scope.
+
+Write a function `say_hello()` that sets `name = "Charlize"` and defines two nested functions:
+
+- `read_name()`, which prints `name` and returns it, with no declaration;
+- `update_name()`, which appends `" Theron"` to `name` using `nonlocal`, and returns it.
+
+Call both from `say_hello()`, then print `name` and the value `update_name()` returned, with their `id()`s:
+
+```
+read_name: name = 'Charlize'
+update_name: before -> name = 'Charlize'
+update_name: after -> name = 'Charlize Theron'
+say_hello: After update: message = 'Charlize Theron' (0x105a4acb0); name = 'Charlize Theron' (0x105a4acb0)
+```
+
+| HINT: |
+| :---- |
+| Remove the `nonlocal` line and run it again. Which line fails, and why? |
+
+### Solution
+
+- **Without `nonlocal`, `name += " Theron"` raises `UnboundLocalError`:** the assignment makes `name` local to `update_name()`, so the read that `+=` does first finds no value. Reading alone, as in `read_name()`, needs no declaration.
+- **`nonlocal` looks only in enclosing functions, never in the module:** at module level there's no enclosing function, so `nonlocal x` is a `SyntaxError: no binding for nonlocal 'x' found`. Use `global` for module-level names (173).
+- **Same `id()` doesn't mean "alias":** `message` and `name` refer to the same string because `update_name()` returned it, but they're still two names. Rebinding one later doesn't change the other.
+- 161 uses the same mechanism to keep a counter in a closure.
+
+## 175: Hello, decorators
+
+A decorator is a function that takes a function and returns a new one, usually an inner *wrapper* that runs some code around the original call. Writing `@logtime` above a `def` applies it:
+
+```python
+def logtime(func):
+    def wrapper():
+        # ... before the call ...
+        result = func()
+        # ... after the call ...
+        return result
+    return wrapper
+
+@logtime
+def greet_me():
+    print("Hello to you!")
+```
+
+Write a decorator `@announce` that prints the name of the function it decorates each time that function is called. Apply it to `say_hello()`:
+
+```
+>>> say_hello() has been called
+Hello, world!
+```
+
+Then apply it to `greet(name: str)` and call `greet("Inma")`. What error do you get, and why?
+
+| HINT: |
+| :---- |
+| A function's name is in its `__name__` attribute. |
+
+### Solution
+
+- **`@announce` is shorthand for `say_hello = announce(say_hello)`:** after decoration, the name `say_hello` refers to `wrapper`, so calling `say_hello()` runs `wrapper()`, which calls the original.
+- **`greet("Inma")` raises `TypeError: announce.<locals>.wrapper() takes 0 positional arguments but 1 was given`:** the call goes to `wrapper`, which accepts no arguments. 176 fixes it with `*args` and `**kwargs`.
+- **Precise type hints catch it earlier:** with `fn: Callable[[], None]` instead of a bare `Callable`, the type checker rejects `@announce` on `greet` before the program runs.
+- **The wrapper hides the original's metadata:** `say_hello.__name__` is now `'wrapper'`. 180 fixes that with `@functools.wraps`.
+
+## 176: Decorating functions with arguments
+
+The decorator in 175 fails on functions that take arguments, because its wrapper accepts none. A wrapper that takes `*args` and `**kwargs` and passes them on works for any function:
+
+```python
+def logtime(func):
+    def wrapper(*args, **kwargs):
+        # ... before the call ...
+        result = func(*args, **kwargs)
+        # ... after the call ...
+        return result
+    return wrapper
+```
+
+Rewrite `@announce` that way, and apply it to three functions: `say_hello()`, `greet(name: str)` and `get_greeting(name: str, age: int) -> str`, which returns its message instead of printing it:
+
+```
+>>> say_hello() invoked
+Hello, world!
+>>> greet() invoked
+Hello to Alice!
+>>> get_greeting() invoked
+get_greeting('Bob', 18) = 'Hello to Bob who is 18 years old.'
+```
+
+| HINT: |
+| :---- |
+| Add type hints to `announce` too. After decoration, should `get_greeting` still accept only a `str` and an `int`, and still return a `str`? |
+
+### Solution
+
+- **The wrapper must return the result:** without `return func(*args, **kwargs)`, every decorated function returns `None`, and `get_greeting()` loses its message.
+- **Type a decorator with a `ParamSpec`:** `Callable[P, R]` in and out keeps the decorated function's exact signature, so the type checker still checks every call:
+
+  ```python
+  def announce[**P, R](fn: Callable[P, R]) -> Callable[P, R]:
+      def wrapper(*args: P.args, **kwargs: P.kwargs) -> R: ...
+  ```
+
+  `*args: object, **kwargs: object` or `Callable[..., object]` also type-check, but they erase the signature: wrong arguments go unnoticed, and callers get back an `object`. `Callable[[object, ...], None]` isn't valid at all, because `...` in a `Callable` can only stand alone.
+
+## 177: Timing a function with a decorator
+
+Write a decorator `@logtime` that prints how long each call to the decorated function takes. Apply it to two functions that simulate work with `time.sleep()`:
+
+- `run_with_random_delay()`, which sleeps for a random 1 to 5 seconds and returns the delay;
+- `run_with_delay(min_wait, max_wait, *, label=None, verbose=False)`, which sleeps for a random time between `min_wait` and `max_wait`, and prints `label` and the delay when `verbose` is true.
+
+```
+Simulating workload for 3.633 seconds
+done!
+>>> run_with_random_delay() took 3638.123 ms
+```
+
+| HINT: |
+| :---- |
+| Measure with `time.perf_counter()`, and type the decorator with a `ParamSpec`, as in 176. |
+
+### Solution
+
+- **Use `time.perf_counter()` for durations:** it's a monotonic clock with the highest available resolution. `time.time()` follows the system clock, which can jump when it's adjusted.
+- **Log in a `finally` block:** if the decorated function raises, code after the call never runs, so the slow call that failed is never logged. Wrapping the call in `try`/`finally` logs it either way, and the exception still propagates.
+- **Return the wrapped function's result:** otherwise `run_with_random_delay()` loses its delay. The decorator must stay invisible to callers.
+
+## 178: A generic `@monitor` decorator
+
+Write a decorator `@monitor` that prints `>>> <name> invoked` before the call and `>>> <name> complete` after it, and returns the function's result. Apply it to both functions from 177: `run_with_random_delay()`, which returns its delay, and `run_with_delay(min_wait, max_wait, *, label=None, verbose=False)`.
+
+```
+>>> run_with_random_delay invoked
+>>> run_with_random_delay complete
+run_with_random_delay() worked for 3.524 s
+>>> run_with_delay invoked
+(2.5, 3.5): Processing for 2.830 s
+>>> run_with_delay complete
+```
+
+### Solution
+
+- **One wrapper fits every signature:** `*args: P.args, **kwargs: P.kwargs` forwards positional and keyword-only arguments alike, so the same decorator works on both functions.
+- **Decide what "complete" means when the function raises:** code after the call doesn't run if it raises, so `complete` is printed only on success. Use `try`/`finally` to print it in both cases, or an `except` block that prints `failed` and re-raises.
+
+## 179: Decorators with arguments
+
+A decorator always receives exactly one argument: the function. To give it options of its own, add one more level: a *decorator factory* takes the options and returns the decorator:
+
+```python
+def repeat(times):               # factory: takes the options
+    def decorator(func):         # decorator: takes the function
+        def wrapper(*args, **kwargs):
+            for _ in range(times):
+                result = func(*args, **kwargs)
+            return result
+        return wrapper
+    return decorator
+
+@repeat(3)
+def ping(): ...
+```
+
+Write a `@monitor(label=None)` decorator that prints a marker before and after each call, prefixed with the label when there is one:
+
+```
+>>> About to call say_hello()
+Hello, world!
+>>> say_hello() call completed
+>>> dbg: About to call greet_me()
+Hello, Inma!
+>>> dbg: greet_me() call completed
+```
+
+### Solution
+
+- **`@monitor(label="dbg")` is `greet_me = monitor(label="dbg")(greet_me)`:** the factory runs once, when the `def` runs, and returns the real decorator, which then receives the function.
+- **A plain factory needs the parentheses, even with no arguments:** `@monitor` without them passes the function as `label`, and calling the result fails with `TypeError: monitor.<locals>.decorator() missing 1 required positional argument: 'fn'`. With `label` typed as `str | None`, the type checker reports the mistake before the program runs. To allow both forms, as `@dataclass` does, take an optional positional-only `fn` and a keyword-only `label`. Return `decorator(fn)` when `fn` is given and `decorator` otherwise, and add two `@overload`s so each form keeps its type.
+- **A type alias keeps the factory's signature readable:**
+
+  ```python
+  type Decorator[**P, R] = Callable[[Callable[P, R]], Callable[P, R]]
+
+  def monitor[**P, R](label: str | None = None) -> Decorator[P, R]: ...
+  ```
+
+## 180: Preserving metadata with `functools.wraps`
+
+A decorator replaces the function with its wrapper, so the function's name, docstring and other metadata are the wrapper's from then on.
+
+Write a `@monitor` decorator like the one in 178, and a second version whose wrapper is decorated with `@functools.wraps(fn)`. Apply the first to `say_hi()` and the second to `say_hello()`, and print each function's `__name__` and `__doc__`:
+
+```
+say_hi.__doc__ = 'Print marker, call function, print marker.'
+say_hi.__name__ = 'wrapper'
+say_hello.__doc__ = 'Print a canned Hello! message.'
+say_hello.__name__ = 'say_hello'
+```
+
+### Solution
+
+- **`@functools.wraps(fn)` copies `fn`'s metadata onto the wrapper:** `__module__`, `__name__`, `__qualname__`, `__doc__`, the annotations and the type parameters. It also sets `__wrapped__`, which points to the original function.
+- **Lost metadata breaks tools, not only docs:** logs and tracebacks show `wrapper`, `help()` shows the wrong docstring, and `inspect.signature(say_hi)` reports `(*args, **kwargs)` instead of `()`. With `wraps`, `inspect.signature()` follows `__wrapped__` and reports the original signature.
+- **Use it in every decorator:** it costs one line and nothing changes for callers.
+
+## 181: `functools.wraps` in a decorator with arguments
+
+Write a decorator factory `@monitor(msg)`, as in 179, that prints a marker with `msg` before and after each call, and preserves the decorated function's metadata with `@functools.wraps`. Apply it to `say_hi()`, call it, and print its `__name__` and `__doc__`:
+
+```
+>>> dbg: say_hi(): before
+Hi!
+>>> dbg: say_hi(): after
+say_hi.__name__ = 'say_hi'
+say_hi.__doc__ = "Print a canned 'Hi!' message."
+```
+
+### Solution
+
+- **`@functools.wraps(fn)` goes on the innermost function:** the wrapper is what replaces `fn`, so that's the function that needs `fn`'s metadata. `fn` only exists inside `decorator`, one level below the factory, so `wraps` can't go on the factory or on `decorator` itself.
+
+## 182: Hello, `type()`
+
+`type(obj)` returns the class of an object. Print the type of an `int`, a `str`, a `tuple` and an instance of a `Person` class of your own:
+
+```
+type(n) = <class 'int'>
+type(s) = <class 'str'>
+type(t) = <class 'tuple'>
+type(p) = <class '__main__.Person'>
+```
+
+### Solution
+
+- **To check a type, prefer `isinstance()` to comparing `type()`:** `isinstance()` also accepts subclasses. `type(True) is int` is `False`, because `bool` is a subclass of `int`, but `isinstance(True, int)` is `True`.
+- **Classes are objects too:** `type(Person)` is `<class 'type'>`, and `type(p).__name__` is `'Person'`.
+
+## 183: Hello, `dir()`
+
+`dir(obj)` returns a sorted list of the names of an object's attributes and methods. Print it for a string:
+
+```
+['__add__',
+ '__class__',
+ ...
+ 'capitalize',
+ 'casefold',
+ ...]
+```
+
+| HINT: |
+| :---- |
+| Most of the list is dunder names. How would you print only the public ones? |
+
+### Solution
+
+- **Call `dir(s)`, not `s.__dir__()`:** dunder methods are hooks for built-ins to call, as `len(x)` calls `x.__len__()`. `dir()` also sorts the names, while `__dir__()` returns them in internal order.
+- **`dir()` lists the interesting names, not necessarily all of them:** a class can customize the list with `__dir__()`, and attributes created dynamically, with `__getattr__()`, don't appear. With no argument, `dir()` lists the names in the current scope.
