@@ -104,6 +104,8 @@ Exercise files are named `NNN_section_name.py`. The section is the word after th
 | `loop` | Loops |
 | `variable` | Variables |
 | `decorator` | Decorators |
+| `exception` | Exceptions |
+| `regex` | Regular expressions |
 
 1. **Check the prefix.** It must be one of the prefixes above, in the singular, and fit what the exercise is about. If it doesn't (a plural, an abbreviation such as `func` for `function`, or a section that doesn't match the topic), say so in the report and propose the new name. Rename the file only after the user agrees, and then also update every reference to the old name: `README.md`, `TOC.md`, other exercises, and `data/` folders named after the exercise.
 2. **A new section.** If no prefix fits, ask the user for the prefix and the TOC heading. Then add a row to the table above, and add the heading to `TOC.md` where the section's lowest exercise number puts it: sections are ordered by the number of their first exercise.

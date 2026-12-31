@@ -24,10 +24,8 @@ def make_url(base: str, *parts: str | int, **query: str | int) -> str:
     query_str = (
         "?"
         + "&".join(
-            [
-                f"{query_key}={query_value}"
-                for query_key, query_value in query.items()
-            ]
+            f"{query_key}={query_value}"
+            for query_key, query_value in query.items()
         )
         if query
         else ""

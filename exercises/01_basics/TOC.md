@@ -49,6 +49,7 @@
 - [026: Special functions `bit_length()` and `id()`](026_builtin_id_and_bit_length.py)
 - [182: Hello, `type()`](182_builtin_type.py)
 - [183: Hello, `dir()`](183_builtin_dir.py)
+- [192: Built-in functions for collections](192_builtin_collection_functions.py)
 
 ## Lists
 
@@ -165,6 +166,7 @@
 - [113: Checking the type of a class instance with `isinstance()`](113_oop_is_instance.py)
 - [114: Using `isinstance()` with built-in types](114_oop_is_instance_built_ins.py)
 - [115: Using `issubclass()` to check if a class is a subclass of another class](115_oop_is_subclass.py)
+- [191: More on operator overloading](191_oop_amount_op_overloading.py)
 
 ## Modules and packages
 
@@ -232,6 +234,8 @@
 ## Command-line input
 
 - [158: Using `input()` and `getpass()`](158_cli_input_getpass.py)
+- [193: Hello, command-line arguments](193_cli_args.py)
+- [194: Command-line tools with `argparse`](194_cli_argparse.py)
 
 ## Loops
 
@@ -252,3 +256,33 @@
 - [179: Decorators with arguments](179_decorator_with_params.py)
 - [180: Preserving metadata with `functools.wraps`](180_decorator_preserve_doc.py)
 - [181: `functools.wraps` in a decorator with arguments](181_decorator_with_args_preserve.py)
+
+## Exceptions
+
+- [184: The full `try` statement](184_exception_block.py)
+- [185: Hello, `raise`](185_exception_raise.py)
+- [186: Hello, custom exceptions](186_exception_custom.py)
+- [187: Catching several exceptions in one `except`](187_exception_single_except.py)
+- [188: Custom messages in built-in exceptions](188_exception_custom_msg.py)
+- [190: Custom exception hierarchy](190_exception_custom_hierarchy.py)
+
+## Regular expressions
+
+- [195: Hello, `re` module](195_regex_basics.py)
+- [196: Splitting messy data with regex](196_regex_split.py)
+- [197: Raw strings for regex patterns](197_regex_raw_strings.py)
+- [198: Regex boundary anchors](198_regex_boundary_anchors.py)
+- [199: Regex quantifiers](199_regex_quantifiers.py)
+- [200: Regex character classes and sets](200_regex_char_classes_sets.py)
+- [201: Regex alternation, groups and negated sets](201_regex_logical_operators.py)
+- [202: Regex `Match` objects](202_regex_match_objects.py)
+- [203: Finding a match anywhere with `re.search()`](203_regex_search_hello.py)
+- [204: Matching at the start with `re.prefixmatch()`](204_regex_match_prefixmatch.py)
+- [205: Finding every match with `re.findall()`](205_regex_findall.py)
+- [206: Iterating over matches with `re.finditer()`](206_regex_finditer.py)
+- [207: Splitting with `re.split()`](207_regex_split.py)
+- [208: Replacing with `re.sub()`](208_regex_sub.py)
+- [209: Extracting delimited data from one line](209_regex_one_line_extraction.py)
+- [210: Extracting data from multiple lines](210_regex_multiline_extraction.py)
+- [211: Regex named groups](211_regex_named_groups.py)
+- [212: Regex named groups as a dict with `groupdict()`](212_regex_groupdict.py)

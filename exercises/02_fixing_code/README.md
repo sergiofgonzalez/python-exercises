@@ -121,6 +121,25 @@ Implement the functions using tuple unpacking. Also, rewrite the test using pyte
 - **`head_tail()`**: `first, *rest = items`. The starred name always gets a list, which is empty if there's only one item. An empty input raises a `ValueError`, because `first` has nothing to bind to.
 - **`swap_pairs()`**: unpack in the `for` clause, `[(b, a) for a, b in pairs]`, instead of indexing with `pair[1], pair[0]`.
 
+## 012: `*args`, `**kwargs` and keyword-only parameters
+
+Warm-up args1: `*args`, `**kwargs`, keyword-only parameters
+
+Implement `total` and `make_url`, and make `timeout` keyword-only in `connect`. Also, rewrite the test using pytest and add type hints when necessary.
+
+### Solution
+
+- **`connect()`**: a bare `*` in the signature makes every parameter after it keyword-only: `def connect(host, port=5432, *, timeout=10)`.
+- **`make_url()`**: building the query string by hand doesn't escape special characters, so `q="a b&c"` would break the URL. `urllib.parse.urlencode()` takes the `**query` dict directly and escapes the values:
+
+  ```python
+  query_str = f"?{urlencode(query)}" if query else ""
+  ```
+
+  `urlencode({"q": "a b&c"})` gives `'q=a+b%26c'`. For the path parts, `urllib.parse.quote()` does the same job.
+- **`total()`**: `sum()` already returns `0` for no arguments, so `sum(nums)` covers both tests.
+- **`str.join()` takes any iterable:** pass it a generator expression, without the brackets of a list comprehension.
+
 ## 013: Closures
 
 Warm-up closures1: closures, late binding, `nonlocal`
@@ -363,3 +382,112 @@ Make `Countdown` iterable more than once, including in nested loops. Also, rewri
 
   `Iterator[int]` is the usual return type for `__iter__`. `Generator` adds `send()` and a return value, which aren't used here.
 - **No position on the iterable**: the original `self.current` was the bug. The iterable should store only what defines it (`start`), and every bit of iteration state should live in the iterator.
+
+## 026: `itertools`
+
+Warm-up itertools1: `groupby`, `pairwise`, `product`, `count` + `islice`
+
+Implement `runs()`, `neighbours()`, `all_variants()` and `squares_over()` with the `itertools` module. Also, rewrite the test using pytest and add type hints when necessary.
+
+### Solution
+
+- **`squares_over()` is a lazy pipeline:** each step is an iterator that produces a value only when the next step asks for one, so starting from the infinite `count(1)` is safe. `islice()` asks for `n` values and then stops pulling:
+
+  ```python
+  squares = (i * i for i in itertools.count(1))
+  over_limit = (s for s in squares if s > limit)
+  return list(itertools.islice(over_limit, n))
+  ```
+
+  Because the squares only grow, `itertools.dropwhile(lambda s: s <= limit, squares)` says the same thing: skip values until the first one over the limit, then keep everything.
+- **`groupby()` groups only *consecutive* equal items:** `"abca"` gives two separate `a` groups. Sort first to group all equal items together.
+- **Each `groupby()` group is an iterator over the shared input:** consume it, as `len(list(group))` does, before moving on to the next group, because advancing `groupby()` exhausts the previous group.
+- **`pairwise()` and `product()` return iterators:** wrap them in `list()` when the caller needs a list, as the tests do.
+
+## 027: Context managers
+
+Warm-up context1: writing a context-manager class
+
+Fix `Timer`, which swallows exceptions, and implement `Tag`, which writes its closing tag even if the block raises. Also, rewrite the test using pytest and add type hints when necessary.
+
+### Solution
+
+- **`__exit__`'s return value decides whether the exception propagates**: a truthy value suppresses it, which is why the original `return True` made `Timer` swallow the `KeyError`. Code in `__exit__` runs whether or not the block raised, so `Tag` writes its closing tag there.
+- **Annotate `__exit__` as `-> None` when it never suppresses**: returning nothing propagates the exception, because `None` is falsy. `-> bool` tells type checkers that the context manager *might* swallow exceptions, so they assume code after the `with` can run even when the block raised. Pyrefly then reports a function that `return`s inside the `with` as `missing an explicit return`:
+
+  ```python
+  def __exit__(
+      self,
+      exc_type: type[BaseException] | None,
+      exc: BaseException | None,
+      tb: TracebackType | None,
+  ) -> None:
+      self.out.append(f"</{self.name}>")
+  ```
+- **`@contextlib.contextmanager` is shorter for simple cases**: a generator function with `yield` inside `try`/`finally` does the same as `Tag` without a class:
+
+  ```python
+  @contextmanager
+  def tag(out: list[str], name: str) -> Iterator[None]:
+      out.append(f"<{name}>")
+      try:
+          yield
+      finally:
+          out.append(f"</{name}>")
+  ```
+
+  The exercise asks for classes, which are the better fit when the object carries state for after the block, as `Timer.elapsed` does.
+
+## 028: Context managers with `contextlib`
+
+Warm-up context2: `contextlib.contextmanager` and `suppress`
+
+Fix `temp_attr` so it always restores the value, and implement `first_line_or_default` with `contextlib.suppress`. Also, rewrite the test using pytest and add type hints when necessary.
+
+### Solution
+
+- **`temp_attr`**: the original restored the value after `yield`, so an exception in the block skipped it. Put the `yield` inside `try`/`finally`.
+- **`suppress` and `return` work together**: when the file is missing, `open()` raises inside the `with`, `suppress` swallows the error, and execution continues after the block:
+
+  ```python
+  with suppress(FileNotFoundError), Path(path).open() as f:
+      return f.readline().rstrip("\n")
+  return default
+  ```
+- **`.strip()` removes more than the newline**: it also drops leading and trailing spaces, so `"  indented  \n"` would come back as `"indented"`. Use `.rstrip("\n")` or `.removesuffix("\n")` to remove only the newline.
+- **pytest's `tmp_path` fixture replaces `tempfile.TemporaryDirectory()`**: name it as a test parameter, and pytest passes in a new, empty directory as a `Path` and cleans it up for you. To create a file, `path.write_text("hello\nworld\n")` replaces the `open()`/`write()` pair.
+
+## 029: Decorators
+
+Warm-up decorators1: writing a decorator with `functools.wraps`
+
+Fix `count_calls`, which passes the arguments on wrongly and loses the function's name and docstring, so that `wrapper.calls` counts the calls. Also, rewrite the test using pytest and add type hints when necessary.
+
+### Solution
+
+- **The original called `fn(args, kwargs)`:** that passes one tuple and one dict. Unpack them with `fn(*args, **kwargs)`, and add `@functools.wraps(fn)` to keep `__name__` and `__doc__`.
+- **Type checkers can't see attributes added to a function:** `wrapper.calls = 0` works at runtime, but Pyrefly models `wrapper` as a plain function and reports `no attribute calls`. The declared return type `Callable[P, R]` hides it from callers too. There are two typed ways out.
+- **A `Protocol` declares the shape of what you return:** any object with these members fits it, without inheriting from it. Cast `wrapper` to it once, under a new name, and use that name everywhere:
+
+  ```python
+  class CountedCallable[**P, R](Protocol):
+      calls: int
+      __name__: str
+
+      def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R: ...
+
+
+  def count_calls[**P, R](fn: Callable[P, R]) -> CountedCallable[P, R]:
+      @functools.wraps(fn)
+      def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+          counted.calls += 1
+          return fn(*args, **kwargs)
+
+      counted = cast("CountedCallable[P, R]", wrapper)
+      counted.calls = 0
+      return counted
+  ```
+
+  Reusing the name, as in `wrapper = cast(...)`, doesn't work: inside the body, the checker still sees the function from the `def`.
+- **A class-based decorator keeps the counter on `self`:** `__init__` runs once at decoration, `__call__` on each call, and `functools.update_wrapper(self, fn)` is `@wraps` for an object that isn't a function. Declare `__name__: str` in the class body, because `update_wrapper` sets it at runtime, where the checker can't see it.
+- **Both keep the signature:** with `[**P, R]`, Pyrefly still rejects `add("x")`.

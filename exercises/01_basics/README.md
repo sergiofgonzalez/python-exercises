@@ -3175,3 +3175,712 @@ type(p) = <class '__main__.Person'>
 
 - **Call `dir(s)`, not `s.__dir__()`:** dunder methods are hooks for built-ins to call, as `len(x)` calls `x.__len__()`. `dir()` also sorts the names, while `__dir__()` returns them in internal order.
 - **`dir()` lists the interesting names, not necessarily all of them:** a class can customize the list with `__dir__()`, and attributes created dynamically, with `__getattr__()`, don't appear. With no argument, `dir()` lists the names in the current scope.
+
+## 184: The full `try` statement
+
+A `try` statement can have several `except` clauses, an `else` and a `finally`:
+
+```python
+try:
+    ...                         # code that might raise
+except ZeroDivisionError as e:
+    ...                         # runs if that exception was raised
+except TypeError as e:
+    ...
+else:
+    ...                         # runs only if nothing was raised
+finally:
+    ...                         # always runs, last
+```
+
+Write `divide(dividend, divisor)`, which divides without checking its arguments and handles a zero divisor and arguments that aren't numbers. Put some logic in `else` and `finally` too, and call it in all three cases:
+
+```
+ >> Arguments and their values checked out: returning <<
+ >> divide() completed its execution <<
+divide(5, 2) = 2.5
+Attempted to divide by zero: division by zero (ZeroDivisionError)
+ >> divide() completed its execution <<
+divide(1, 0) = None
+```
+
+### Solution
+
+- **`finally` runs even when the `try` or `else` returns:** the value is computed first, then `finally` runs, then the function returns. That's why its message is printed before the caller prints the result.
+- **Put in `else` the code that shouldn't be protected:** an exception raised in `else` isn't caught by the `except` clauses above it, so they only catch errors from the code they were written for.
+- **The `as` name is deleted when the `except` block ends:** each clause can reuse `e`, but reading it after the block raises `NameError`. Assign it to another name to keep it.
+
+## 185: Hello, `raise`
+
+`raise` throws an exception: `raise TypeError("reason")`.
+
+1. Raise an `Exception` with the message "A general exception has been raised", catch it right away, and print it.
+2. Raise a `TypeError` with the message "It was the wrong type", catch it as `Exception`, and print it with the name of its real type:
+
+```
+1. Exception caught: A general exception has been raised
+2. Exception caught: It was the wrong type (TypeError)
+```
+
+| HINT: |
+| :---- |
+| `type(e)` gives the class of the caught exception, and `.__name__` its name. |
+
+### Solution
+
+- **`except Exception` catches every subclass:** that's why the `TypeError` is caught, and why real code catches the most specific type it can handle. Ruff flags the broad form as BLE001. It doesn't catch `KeyboardInterrupt` or `SystemExit`, which derive from `BaseException` so that a broad `except Exception` doesn't block Ctrl+C or `sys.exit()`.
+- **`str(e)` is only the message:** `repr(e)` shows the type too, as in `TypeError('It was the wrong type')`, and `e.args` holds the arguments passed to the exception.
+- **Inside an `except` block, `raise ... from e` chains exceptions:** the new exception keeps the original as `__cause__`, and the traceback shows both.
+
+## 186: Hello, custom exceptions
+
+A custom exception is a class that inherits from `Exception`. By convention, its name ends in *Error*.
+
+Write `MyCustomError`, raise it with a message, and catch it as `Exception`:
+
+```
+Expected: MyCustomError('Raised for illustration purposes')
+```
+
+### Solution
+
+- **Inherit from `Exception`, not `BaseException`:** `BaseException` is reserved for exceptions such as `KeyboardInterrupt` and `SystemExit`, which a broad `except Exception` should let through.
+- **A docstring is a complete class body:** the class needs no `pass` and no `__init__`. `Exception` already stores the message in `args` and shows it in `str()` and `repr()`.
+
+## 187: Catching several exceptions in one `except`
+
+One `except` clause can catch several exception types: `except (AttributeError, ValueError) as e:`.
+
+Write `process_task(text)`, which splits a string such as `"Do homework,1"` into a title and an urgency, converts the urgency to an `int`, and then (on purpose) sets both as attributes of a string, which fails. Catch `AttributeError` and `ValueError` in a single clause, and call it with a numeric urgency and with a non-numeric one:
+
+```
+Error found: AttributeError("'str' object attribute 'title' is read-only")
+Error found: ValueError("invalid literal for int() with base 10: 'a'")
+```
+
+### Solution
+
+- **An exception that matches no clause escapes the `try`:** catching `NameError` instead of `ValueError` let the `ValueError` from `int("a")` end the program. Only list the types the code in the `try` can actually raise.
+- **Since 3.14, the parentheses are optional without `as`:** `except AttributeError, ValueError:` works, but `except AttributeError, ValueError as e:` is a `SyntaxError: multiple exception types must be parenthesized when using 'as'`.
+
+## 188: Custom messages in built-in exceptions
+
+Built-in exceptions accept your own message: `raise ValueError("...")`.
+
+Write a `Task` `NamedTuple` with a `title: str` and an `urgency: int`, and a function `process_task_str(text)` that parses a string such as `"Do homework,1"` into a `Task`. If the urgency isn't a number, raise a `ValueError` with the message `f"Incorrect value for urgency: {urgency_str!r}"`.
+
+Call it with `"Laundry,#3"`, catch the error, and print `f"{e}"`, `e`, `type(e)` and `type(e).__name__`:
+
+```
+Incorrect value for urgency: '#3'
+Incorrect value for urgency: '#3'
+<class 'ValueError'>
+ValueError
+```
+
+### Solution
+
+- **Raise the new error `from` the original:** inside an `except` block, `raise ValueError(msg) from e` keeps the original exception as `e.__cause__`, and the traceback shows both, joined by "The above exception was the direct cause of the following exception". `raise ... from None` hides the original when it adds nothing.
+- **`!r` in a message shows the value exactly:** `'#3'` is printed with quotes, so empty strings and stray spaces are visible.
+
+### 189: exceptions hierarchy and reusing existing exception classes
+
+The following diagram details the most common exceptions in Python:
+
+![Exception hierarchy](../99_diagrams/exceptions-hierarchy.svg)
+
+As a rule of thumb, you shouldn't inherit from `BaseException` to avoid catching system-exiting exceptions such as `SystemExit` or `KeyboardInterrupt`.
+
+Instead, when creating your custom exceptions, you should inherit from `Exception`.
+
+It is also recommended to use the existing class hierarchy instead of creating your own custom classes, as the former will be familiar to Python developers. If necessary, you can supply your own custom message for clarity.
+
+Create a simple `Task` class that can be initialized with a title argument. Within the initializer, check that the type of the argument is a string, and if it's not, raise a `TypeError` exception with a custom message `"Please instantiate Task providing a string as its title"`.
+
+Then in the main program, try to instantiate a `Task` with a title of a different type and in the except block print the exception to confirm the error can be clearly identified.
+
+## 190: Custom exception hierarchy
+
+Start a custom exception hierarchy with a base class that adds nothing, so callers can catch every error from your program with one `except`:
+
+```python
+class MyCustomError(Exception):
+    """Base class for the errors in this program."""
+```
+
+Then add the behaviour (an initializer, a `__str__` method, and so on) in its subclasses.
+
+Create `MyCustomError` and a subclass, `MyFileExtensionError`, whose initializer receives a `file_path`, calls the initializer of the superclass, and stores the path in an attribute. Give it a `__str__` method that returns `f"The file {self.file_path!r} is not a valid CSV file"`.
+
+In `main()`, raise a `MyFileExtensionError` for `"log.txt"` inside a `try` block, and print the caught exception and its type:
+
+```
+The file 'log.txt' is not a valid CSV file (type: MyFileExtensionError)
+```
+
+### Solution
+
+- **`super()` alone does nothing:** it only returns a proxy object. Call the method on it with `super().__init__(...)`.
+- **Pass the initializer's own arguments to `super().__init__()`:** `Exception` stores them in `e.args`. `repr()` shows them, and `pickle` and `copy` call `MyFileExtensionError(*e.args)` to rebuild the error. With `__str__` building the message, `args` must be `(file_path,)`, not the message.
+
+## 191: More on operator overloading
+
+Besides the arithmetic methods from [Exercise 104](#104-operator-overloading), you can overload the comparison operators:
+
+| Method | Operator |
+| :----- | :------- |
+| `__eq__()` / `__ne__()` | `==` / `!=` |
+| `__lt__()` / `__le__()` | `<` / `<=` |
+| `__gt__()` / `__ge__()` | `>` / `>=` |
+
+Others include `__add__()` (`+`), `__sub__()` (`-`), `__truediv__()` (`/`), `__floordiv__()` (`//`), `__mod__()` (`%`), `__and__()` (`&`), `__or__()` (`|`), `__xor__()` (`^`), `__lshift__()` (`<<`) and `__rshift__()` (`>>`).
+
+Create an `Amount` class built from an amount and a currency, and implement `__gt__()` so you can compare two amounts with `>`. Keep it naive: two amounts can be compared only when they share a currency, so otherwise raise a `ValueError` whose message names both currencies. In `main()`, compare amounts with the same and with different currencies, an amount with a `float`, and try `<` too:
+
+```
+Expected exception caught: TypeError("'>' not supported between instances of 'Amount' and 'float'")
+Expected exception caught: ValueError("Can't compare € to $")
+amount1 > amount2 = False
+amount2 < amount1 = True
+```
+
+| HINT: |
+| :---- |
+| When the other operand isn't an `Amount`, return `NotImplemented` rather than raising: Python then tries the reflected method on the other operand, and raises the `TypeError` itself if neither works. |
+
+### Solution
+
+- **`<` works without `__lt__()`:** for `a < b`, Python first tries `a.__lt__(b)`. When that returns `NotImplemented`, it tries the reflected `b.__gt__(a)`. `>=` and `<=` still fail, because there's no `__ge__()` or `__le__()` to fall back on.
+- **Without `__eq__()`, `==` compares identity:** `Amount(1, "€") == Amount(1, "€")` is `False`. `@functools.total_ordering` fills in the missing comparisons from `__eq__()` and one ordering method.
+
+## 192: Built-in functions for collections
+
+Python has built-in functions that work on any collection:
+
++ `sum()`: the sum of the elements.
++ `min()` / `max()`: the smallest and the largest element.
++ `sorted()`: a new, sorted list. The original is left untouched.
++ `reversed()`: an iterator over the elements in reverse order. The original is left untouched.
+
+Create a list of 10 random integers, print it, and print the result of each function. After `sorted()` and `reversed()`, print the list again to show it hasn't changed:
+
+```
+nums = [6, 4, 13, 16, 1, 1, 14, 9, 19, 20]
+sum(nums) = 103
+min(nums) = 1
+max(nums) = 20
+sorted(nums) = [1, 1, 4, 6, 9, 13, 14, 16, 19, 20]
+nums = [6, 4, 13, 16, 1, 1, 14, 9, 19, 20]
+list(reversed(nums)) = [20, 19, 9, 14, 1, 1, 16, 13, 4, 6]
+nums = [6, 4, 13, 16, 1, 1, 14, 9, 19, 20]
+```
+
+| HINT: |
+| :---- |
+| `reversed()` is lazy: wrap it in `list()` to see its elements. |
+
+### Solution
+
+- **`sorted()` always returns a list,** whatever you pass it: `sorted("cba")` is `['a', 'b', 'c']`. Compare it with `list.sort()` and `list.reverse()`, which change the list in place and return `None`.
+- **`reversed()` needs a sequence,** something with a length and an index, such as a list, a tuple or a string. A `set` or a generator raises `TypeError: ... object is not reversible`.
+- **`min()` and `max()` raise `ValueError` on an empty collection.** Pass `default=` to get a value instead.
+
+## 193: Hello, command-line arguments
+
+`sys.argv` is the list of command-line arguments a program receives. Its first element is the script itself.
+
+Write a program that expects exactly three arguments. If it gets a different number, exit with a usage message. Otherwise, print each argument with its position:
+
+```
+$ python 193_cli_args.py foo "bar baz" 3
+1 : foo
+2 : bar baz
+3 : 3
+
+$ python 193_cli_args.py foo
+Usage: python 193_cli_args.py ARG1 ARG2 ARG3
+```
+
+| HINT: |
+| :---- |
+| `sys.exit("message")` prints the message to standard error and exits with status 1. |
+
+### Solution
+
+- **Don't validate input with `assert`:** `python -O` removes assertions, so the check silently disappears. A failed `assert` also shows the user a traceback instead of a usage message.
+- **Every argument is a `str`:** `3` arrives as `'3'`. The shell splits arguments on spaces unless you quote them, as in `"bar baz"`.
+
+## 194: Command-line tools with `argparse`
+
+The `argparse` module parses command-line options, checks them, and writes the usage and help messages for you.
+
+Write a script that prints a greeting, with these options:
+
++ `-n`/`--name`: required, the name of the person to greet.
++ `-t`/`--type`: optional, the type of greeting: `formal`, `informal` or `friendly`. It defaults to `friendly`.
++ `-h`/`--help`: shows the description `"This script returns a greeting"`.
+
+```
+$ python 194_cli_argparse.py -n Ana
+Heeey, Ana!!!
+
+$ python 194_cli_argparse.py --name Ana -t formal
+How do you do, Ana?
+
+$ python 194_cli_argparse.py -n Ana -t rude
+usage: 194_cli_argparse.py [-h] -n NAME [-t {formal,informal,friendly}]
+194_cli_argparse.py: error: argument -t/--type: invalid choice: 'rude' (choose from 'formal', 'informal', 'friendly')
+```
+
+| HINT: |
+| :---- |
+| Look at the `required`, `choices` and `default` parameters of `add_argument()`. |
+
+### Solution
+
+- **`choices=` does the validation:** `argparse` rejects any other value with exit status 2 before your code runs, so you don't need to check it yourself.
+- **`argparse` names the attribute after the long option:** `--name` becomes `args.name`, so you rarely need `dest=`. Use `metavar=` to change only the placeholder in the help.
+- **`prog` defaults to the script's name,** so leave it out unless you need a different one.
+
+## 195: Hello, `re` module
+
+The `re` module provides regular expressions. You can use it in two ways:
+
++ **Compile a pattern first:** `re.compile()` returns a `Pattern` object, whose methods (`search()`, `findall()`, `split()`, and so on) take only the string.
++ **Call the module-level functions:** `re.search()`, `re.findall()` and the rest take the pattern and the string in one call.
+
+Write a program that compiles the pattern `"do"`, prints it with its type, and calls its `search()` method on `"do homework"` and on a string with no match, and its `findall()` method on `"don't do that"`. Then do the same searches with the module-level functions:
+
+```
+pattern = re.compile('do') (Pattern)
+match = <re.Match object; span=(0, 2), match='do'> (Match)
+No matches found
+matches = ['do', 'do'] (list)
+-----------------------------------
+match = <re.Match object; span=(0, 2), match='do'> (Match)
+No matches found
+matches = ['do', 'do'] (list)
+```
+
+| HINT: |
+| :---- |
+| Use `type(obj).__name__` to print the name of a type. |
+
+### Solution
+
+- **Both ways compile the pattern:** the module-level functions keep a cache of the patterns they compile, so speed rarely decides between them. Compile a pattern when you reuse it, or to give it a name.
+- **`search()` returns `None` when nothing matches,** not an empty `Match`. Check it before you use it: `if match := pattern.search(text):`.
+- **A pattern matches inside words:** `findall()` finds the `do` in `don't` too.
+
+## 196: Splitting messy data with regex
+
+`str.split()` takes a single separator. When a string mixes several of them, split it with a regular expression instead.
+
+Split `"field1,field2;field3;field4_field5"` into its fields with the `split()` method of a compiled pattern, and print them:
+
+```
+fields = ['field1', 'field2', 'field3', 'field4', 'field5']
+```
+
+| HINT: |
+| :---- |
+| Write the pattern as a raw string, `r"..."`, and use `\|` for "or". |
+
+### Solution
+
+- **A character class is simpler for single characters:** `r"[,;_]"` matches any one of them, like `r",|;|_"`. Character classes come in a later exercise.
+- **Repeated separators leave empty fields:** `"a,,b"` splits into `['a', '', 'b']`. Add `+` to treat a run of separators as one, as in `r"[,;_]+"`.
+
+## 197: Raw strings for regex patterns
+
+A backslash is an escape character twice over: first for Python, in string literals (`"\t"` is a tab), and then for the regex engine (`\d` is a digit, `\t` is a tab, and `\\` is a literal backslash). A raw string, `r"..."`, removes only the first layer: Python passes every backslash on to the regex engine as it is.
+
+Search for the literal text `\task` (a backslash followed by `task`) in `r"some text that contains \task in it"`, and work out which pattern finds it:
+
+| Pattern | What the regex engine receives | Matches `\task`? |
+| :------ | :----------------------------- | :--------------- |
+| `r"\task"` | `\task`: a tab, then `ask` | No |
+| `r"\\task"` | `\\task`: a backslash, then `task` | Yes |
+| `"\\\\task"` | `\\task`: the same, without a raw string | Yes |
+
+| HINT: |
+| :---- |
+| `re.escape(text)` adds the backslashes for you when you search for literal text. |
+
+### Solution
+
+- **A raw string doesn't make the regex engine stop interpreting backslashes:** it only stops Python from interpreting them first. To match one literal backslash, the regex still needs `\\`. With a raw string you write two backslashes; without one you'd write four.
+- **`repr()` shows backslashes doubled:** `print(f"{TEXT = }")` shows `'...\\task...'`, but the string contains a single backslash, as `print(TEXT)` shows.
+
+## 198: Regex boundary anchors
+
+The anchors `^` and `$` match a position, not a character: the start and the end of the string.
+
+| Pattern | Matches |
+| :------ | :------ |
+| `^foo` | `foo` at the start of the string |
+| `bar$` | `bar` at the end of the string |
+| `^foo bar$` | exactly `foo bar`, and nothing else |
+
+Use `re.search()` with each of these patterns and strings, and print whether it matches:
+
+| Pattern | String | Match? |
+| :------ | :----- | :----- |
+| `"^hi"` | `"hi, Python!"` | Yes |
+| `"task$"` | `"do the task"` | Yes |
+| `"^hi task$"` | `"hi task"` | Yes |
+| `"^hi task$"` | `"hi Python task"` | No |
+
+| HINT: |
+| :---- |
+| Write a small function that searches for a pattern and prints the pattern, the string and the result, and call it once for each row. |
+
+### Solution
+
+- **`re.fullmatch()` does what `^...$` does:** it matches only when the whole string matches. `re.match()` anchors only the start.
+- **`$` also matches before a final newline:** `re.search("task$", "do the task\n")` finds a match. Use `re.fullmatch()` or `\Z` when a trailing newline must not count.
+- **With `re.MULTILINE`, `^` and `$` match at the start and end of each line,** not only of the whole string.
+
+## 199: Regex quantifiers
+
+A quantifier says how many times the item before it may repeat:
+
+| Pattern | Matches `h` followed by |
+| :------ | :---------------------- |
+| `hi?` | zero or one `i` |
+| `hi*` | zero or more `i` |
+| `hi+` | one or more `i` |
+| `hi{3}` | exactly three `i` |
+| `hi{2,3}` | two or three `i` |
+| `hi{2,}` | two or more `i` |
+
+Quantifiers are *greedy*: they match as many repetitions as they can. A `?` after a quantifier makes it *lazy*, so it matches as few as it can: `hi+?` matches `h` followed by a single `i`.
+
+Use `re.findall()` to check what each of these patterns finds in `"h hi hii hiii hiiii"`: `hi?`, `hi*`, `hi+`, `hi{3}`, `hi{2,3}`, `hi{2,}`, `hi??`, `hi*?`, `hi+?` and `hi{2,}?`. Then print a report with a loop, with the arrows aligned:
+
+```
+'hi?'     ==> ['h', 'hi', 'hi', 'hi', 'hi']
+'hi*'     ==> ['h', 'hi', 'hii', 'hiii', 'hiiii']
+'hi+'     ==> ['hi', 'hii', 'hiii', 'hiiii']
+...
+'hi{2,}?' ==> ['hii', 'hii', 'hii']
+```
+
+| HINT: |
+| :---- |
+| A format specifier can contain a nested replacement field, as in `f"{text:{width}}"`. |
+
+### Solution
+
+- **`max(items, key=len)` returns the longest item, not its length:** `key=` only decides how to compare. Use `max(len(item) for item in items)` for the width.
+- **A lazy quantifier still has to reach its minimum:** `hi??` and `hi*?` match only `h`, but `hi{2,}?` still matches `hii`.
+
+## 200: Regex character classes and sets
+
+A character class matches one character of a given kind, and a set, written in brackets, matches one character from a list you choose:
+
+| Pattern | Matches one |
+| :------ | :---------- |
+| `\d` / `\D` | digit / character that isn't a digit |
+| `\s` / `\S` | whitespace character (space, `\t`, `\n`, `\r`, `\f`, `\v`) / character that isn't whitespace |
+| `\w` / `\W` | word character (letter, digit or underscore) / character that isn't one |
+| `.` | character other than a newline |
+| `[abc]` | of `a`, `b` or `c` |
+| `[a-z]` | character in the range `a` to `z` |
+| `[^abc]` | character that isn't `a`, `b` or `c` |
+
+Use `re.findall()` to check what each of these patterns finds in `"#1$wm_ M\t"`: `\d`, `\D`, `\s`, `\S`, `\w`, `\W`, `.`, `[lmn]` and `[wm]`. Then print a report with a loop, with the arrows aligned:
+
+```
+\d    ==> ['1']
+\D    ==> ['#', '$', 'w', 'm', '_', ' ', 'M', '\t']
+...
+[wm]  ==> ['w', 'm']
+```
+
+| HINT: |
+| :---- |
+| Print the patterns without `!r`: `repr()` would show each backslash doubled. |
+
+### Solution
+
+- **`[wm]` is one character, not the sequence `wm`:** it finds `w` and `m` separately.
+- **`\d` and `\w` match Unicode, not just ASCII:** `\w` matches the `é` in `café`, and `\d` matches the Arabic-Indic digit `٣`. Pass `re.ASCII` to limit them to ASCII.
+- **`.` skips newlines unless you pass `re.DOTALL`.**
+- **`\b` isn't a character class:** like `^` and `$`, it matches a position, the edge of a word. `r"\bhi\b"` finds `hi`, but not the `hi` inside `this`.
+
+## 201: Regex alternation, groups and negated sets
+
+| Pattern | Matches |
+| :------ | :------ |
+| `a\|b` | `a` or `b` |
+| `(abc)` | `abc`, captured as a group |
+| `[^a]` | one character other than `a` |
+
+Use `re.findall()` to check what each pattern finds:
+
+```
+re.findall('a|b', 'a c d d b ab') = ['a', 'b', 'a', 'b']
+re.findall('a|b', 'c d d b') = ['b']
+re.findall('(abc)', 'ab bc abc ac') = ['abc']
+re.findall('[^a]', 'abcde') = ['b', 'c', 'd', 'e']
+```
+
+| HINT: |
+| :---- |
+| Write a helper that runs `findall()`, asserts the expected result and prints it, so each case is one call. |
+
+### Solution
+
+- **`|` has the lowest precedence:** `gre|ay` means `gre` or `ay`, not `gr`, then `e` or `a`, then `y`. Use parentheses to limit it: `gr(e|a)y`.
+- **Groups change what `findall()` returns:** it returns the groups' contents, not the whole match. `re.findall("gr(e|a)y", "grey gray")` is `['e', 'a']`. A non-capturing group, `(?:...)`, groups without capturing, so `gr(?:e|a)y` returns `['grey', 'gray']`.
+
+## 202: Regex `Match` objects
+
+`re.search()` and `re.match()` return a `Match` object when they find the pattern, and `None` when they don't. `re.match()` only looks at the start of the string. A `Match` object gives you the matched text and its position, both for the whole match (group 0) and for each group in parentheses (groups 1, 2, ...):
+
+| Method | Returns |
+| :----- | :------ |
+| `groups()` | a tuple with the text of groups 1, 2, ... |
+| `group(n)` | the text of group `n`; `group()` is `group(0)`, the whole match |
+| `span(n)` | a `(start, end)` tuple for group `n`; `span()` is `span(0)` |
+| `start(n)` / `end(n)` | the two halves of `span(n)` |
+
+Write a function that searches for a pattern and prints all of the above for the whole match and for each group, or says there's no match. Use it on:
+
+1. `r"(\w\d+)"` (a word character followed by one or more digits) in `"xyza2b1c3dd"`.
+2. A pattern that captures the task name and the priority in `"Homework, urgent; today"` as two groups.
+
+Try to predict each result before you run it:
+
+```
+match.groups() = ('Homework', 'urgent')
+match.group(0) = 'Homework, urgent; today'; match.span(0) = (0, 23); match.start(0) = 0; match.end(0) = 23
+match.group(1) = 'Homework'; match.span(1) = (0, 8); match.start(1) = 0; match.end(1) = 8
+match.group(2) = 'urgent'; match.span(2) = (10, 16); match.start(2) = 10; match.end(2) = 16
+```
+
+### Solution
+
+- **`end()` is one past the last character,** like the stop of a slice: `text[match.start(n):match.end(n)]` is `match.group(n)`.
+- **`span()` returns a plain tuple:** `start()` and `end()` are methods of the `Match` object, not of the span.
+- **`search()` returns the first match only:** in `"xyza2b1c3dd"` it stops at `a2`. Use `findall()` or `finditer()` to get every match.
+
+## 203: Finding a match anywhere with `re.search()`
+
+`re.search()` scans the string from the start and returns a `Match` for the first place the pattern matches, or `None` if it matches nowhere.
+
+Search for one or more consecutive digits, `r"\d+"`, in `"ab12xy34st4ou"` and in `"abxy"`, and print the result. Try to predict it first:
+
+```
+match.group(0) = '12'; match.span(0) = (2, 4); match.start(0) = 2; match.end(0) = 4
+-----------------------------------
+No matches found
+```
+
+| HINT: |
+| :---- |
+| Reuse the printing function from exercise 202. |
+
+### Solution
+
+- **`search()` stops at the first match:** it finds `12`, not `34` or `4`. Use `findall()` or `finditer()` to get every match.
+- **`+` is greedy:** it takes both digits, `12`, not just `1`.
+
+## 204: Matching at the start with `re.prefixmatch()`
+
+`re.prefixmatch()` returns a `Match` only when the pattern matches at the very start of the string. It's the clearer name, new in Python 3.15, for `re.match()`, which does the same.
+
+Use it to look for one or more consecutive digits, `r"\d+"`, in `"ab12xy"` and in `"12ab24xy36"`, and print the result. Try to predict it first:
+
+```
+No matches found
+-----------------------------------
+match.group(0) = '12'; match.span(0) = (0, 2); match.start(0) = 0; match.end(0) = 2
+```
+
+### Solution
+
+- **`prefixmatch()` only tries position 0:** it finds nothing in `"ab12xy"`, even though the string contains digits. In `"12ab24xy36"` it never looks at `24` or `36`.
+- **Three ways to anchor a match:** `re.search()` matches anywhere, `re.prefixmatch()` matches at the start (like `^` in `re.search()`), and `re.fullmatch()` matches the whole string. `re.fullmatch(r"\d+", "12ab")` is `None`.
+
+## 205: Finding every match with `re.findall()`
+
+`re.findall()` returns a list with every match in the string. What each item is depends on the groups in the pattern:
+
+| Groups in the pattern | Each item is |
+| :-------------------- | :----------- |
+| none | the whole match, a `str` |
+| one | the text of that group, a `str` |
+| two or more | a tuple with the text of each group |
+
+Use `re.findall()` for each of these, and print the result:
+
+1. In `"hi hey hello"`, an `h`, then `i` or `e`, then any word character. Don't use groups.
+2. In `"Hey hello"`, `h` or `H` as one group, then `i` or `e` as a second group.
+3. In `"hi Hey hello"`, `h` or `H` as a group.
+
+```
+matches = ['hey', 'hel']
+matches = [('H', 'e'), ('h', 'e')]
+matches = ['h', 'H', 'h']
+```
+
+### Solution
+
+- **With groups, `findall()` drops the rest of the match:** in case 3, you get only the `h` or `H`, not `hi` or `Hey`. Use a non-capturing group, `(?:...)`, when you need parentheses but want the whole match, or `finditer()` when you need both.
+- **`hi` isn't found in case 1** because `\w` needs one more word character after the `i`, and a space follows.
+- **`re.IGNORECASE`** is the usual alternative to spelling out `h|H` or `[hH]`.
+
+## 206: Iterating over matches with `re.finditer()`
+
+`re.finditer()` returns an iterator that yields a `Match` object for each match, so, unlike `findall()`, you get both the whole match and its groups, with their positions.
+
+In `"hi Hey Hello"`, match `h` or `H` as one group, followed by `i` or `e` as a second group. Go over the matches in three ways:
+
+1. Call `next()` on the iterator until it raises `StopIteration`.
+2. Turn the iterator into a list with `list()`, and loop over the list.
+3. Loop over the iterator directly with `for`.
+
+Each way should find the same three matches:
+
+```
+'hi' ('h', 'i') (0, 2)
+'He' ('H', 'e') (3, 5)
+'He' ('H', 'e') (7, 9)
+```
+
+### Solution
+
+- **An iterator can be used only once:** after a loop or `list()` has exhausted it, it yields nothing. Call `re.finditer()` again for each pass, as here.
+- **`for` handles `StopIteration` for you:** it's what the `next()` loop in step 1 does by hand. `StopIteration` carries no message, so printing it shows an empty string.
+- **`finditer()` never yields `None`,** so a function that receives its matches doesn't need an `if match:` check.
+
+## 207: Splitting with `re.split()`
+
+`re.split()` splits a string wherever the pattern matches.
+
+Split `"a1b2c3d4e"` on every run of one or more digits, and print the parts:
+
+```
+result_parts = ['a', 'b', 'c', 'd', 'e']
+```
+
+### Solution
+
+- **A group in the pattern keeps the separators:** `re.split(r"(\d+)", "a1b22c")` is `['a', '1', 'b', '22', 'c']`.
+- **A separator at either end leaves an empty string:** `re.split(r"\d+", "1a2")` is `['', 'a', '']`.
+- **Pass `maxsplit` by keyword:** `re.split(r"\d+", text, maxsplit=1)`. Passing it by position is deprecated.
+
+## 208: Replacing with `re.sub()`
+
+`re.sub()` returns a copy of the string with every match of the pattern replaced.
+
+Replace every character of `"123,456_789"` that isn't a digit with `"-"`:
+
+```
+result = '123-456-789'
+```
+
+### Solution
+
+- **The replacement can refer to groups:** `\1`, `\2`, ... insert the text of each group, so `re.sub(r"(\d+)-(\d+)", r"\2-\1", "12-34")` is `'34-12'`. Write the replacement as a raw string too.
+- **The replacement can be a function:** it receives each `Match` and returns the replacement text. `re.sub(r"\d+", lambda m: str(int(m.group()) * 2), "a1 b20")` is `'a2 b40'`.
+- **`re.subn()` also returns the number of replacements:** `('123-456-789', 2)`.
+
+## 209: Extracting delimited data from one line
+
+Extract the fields from `"fld1_,fld2__,fld3,,__fld4_,_fld5"` so that you get `["fld1", "fld2", "fld3", "fld4", "fld5"]`. Do it in two ways: by splitting on the separators with `re.split()`, and by matching the fields themselves with `re.findall()`.
+
+```
+Successfully split data using '_*,+_*': actual = ['fld1', 'fld2', 'fld3', 'fld4', 'fld5']
+Successfully found data using '[a-z]+[0-9]+': actual = ['fld1', 'fld2', 'fld3', 'fld4', 'fld5']
+```
+
+### Solution
+
+- **`split()` describes the separators, and `findall()` describes the data.** Matching the data is often sturdier: `_*,+_*` removes underscores only next to a comma, so a string that started with `_fld1` would keep its leading `_`.
+- **Every part of a pattern needs its own quantifier:** `[a-z][0-9]` matches only `d1`, and `[a-z]+[0-9]` turns `fld10` into `fld1`.
+- **Don't use `\w+` for the fields:** `\w` includes `_`, so it returns `'fld1_'` and `'__fld4_'`.
+
+## 210: Extracting data from multiple lines
+
+This text mixes valid task records, in the form `id, title; description`, with random lines, as you might find in a log after a crash:
+
+```
+101, Homework; Complete physics and math
+some random nonsense
+102, Laundry; Wash all the clothes today
+54, random; record
+103, Museum; All about Egypt
+1234, random; record
+Another random record
+```
+
+1. Write a pattern that matches the valid records and none of the others, and check it against both kinds of line.
+2. Add groups to the pattern, and print a report of every line, with the fields of each valid record:
+
+    ```
+    Matched:  task_id='101', task_title='Homework', task_description='Complete physics and math'
+    No Match: some random nonsense
+    ```
+
+3. Build a list of `Task` named tuples, with an `int` id, from the valid records, and print it.
+
+### Solution
+
+- **To check a whole line, use `re.fullmatch()`:** `re.prefixmatch()` accepts a line as soon as its start matches. With a description pattern of `\w+`, it accepted `101, Homework; Complete physics and math` while capturing only `Complete`.
+- **Inside brackets, `+` and `*` are plain characters:** `[\w+ *]+` also accepts `a+*b`. A set of word characters and spaces is `[\w ]+`.
+- **With `re.MULTILINE`, you don't need to split the text:** `^` and `$` match at every line, so `re.finditer(r"^(\d+), (\w+); (.+)$", DATA, re.MULTILINE)` yields one `Match` per valid record.
+
+## 211: Regex named groups
+
+`(?P<name>pattern)` gives a group a name, so you can read it with `match.group("name")` instead of by its number. `r"(\d+)"` becomes `r"(?P<number>\d+)"`.
+
+Take the records from exercise 210, in which a title can now have several words:
+
+```
+101, Homework; Complete physics and math
+some random nonsense
+102, Laundry; Wash all the clothes today
+54, random; record
+103, Museum Visit; All about Egypt
+1234, random; record
+Another random record
+```
+
+1. Write a pattern with named groups for the task id, title and description, and print a report of every line:
+
+    ```
+    Matched:  101, Homework, Complete physics and math
+    No Match: some random nonsense
+    ```
+
+2. Build a list of `Task` named tuples from the valid records, and a list of the invalid lines, and print both.
+
+### Solution
+
+- **`match["name"]` is short for `match.group("name")`,** and numbered groups still work: `match[1]`.
+- **Named groups make the pattern document itself:** split over several raw strings, as here, each line names the field it matches.
+
+## 212: Regex named groups as a dict with `groupdict()`
+
+`match.groupdict()` returns every named group in a dict, with the group names as keys. Use it when the fields move on together, for example to build an object, rather than reading them one by one with `match["name"]`.
+
+Using the records from exercise 211:
+
+1. Print the same report as in 211, reading the fields from `groupdict()`.
+2. Name the groups after the fields of `Task`, and build each `Task` by unpacking the dict with `**`.
+
+```
+Task(id_=101, title='Homework', description='Complete physics and math')
+No Match: some random nonsense
+...
+```
+
+### Solution
+
+- **Every group comes back as a `str`,** and a `NamedTuple` doesn't convert types: `Task(**match.groupdict())` with `id_: int` silently stores `'101'`. Convert the id first, by merging the dict with the converted value: `match.groupdict() | {"id_": int(match["id_"])}`.
+- **Use `[]`, not `.get()`, on the dict:** every named group is always a key (`None` if the group didn't take part in the match), so `.get()` only hides typos in the key, returning `None` instead of raising `KeyError`.
+- **`groupdict(default="")`** replaces the `None` of every group that didn't take part in the match.
+- **A type checker can't verify `**` unpacking of a dict:** a `dict` has a single value type for all its keys, so Pyrefly can't know that `"id_"` now holds an `int`. In typed code, pass the fields as keyword arguments, `Task(id_=int(match["id_"]), title=match["title"], ...)`, or wrap that in a class method such as `Task.from_match()`.

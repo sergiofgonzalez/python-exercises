@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="740" viewBox="0 0 1280 740" role="img" aria-labelledby="title desc">
+  <title id="title">Python exception hierarchy</title>
+  <desc id="desc">BaseException is the root. Exception and its common subclasses are the ones to catch and subclass; SystemExit, KeyboardInterrupt and GeneratorExit derive directly from BaseException and should be let through.</desc>
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="0.9" fill="#e6e6e6"/>
+    </pattern>
+    <clipPath id="frame-clip">
+      <rect x="20" y="20" width="1240" height="700" rx="10"/>
+    </clipPath>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M1,1 L9,5 L1,9" fill="none" stroke="#1a1a1a" stroke-width="1.3"/>
+    </marker>
+    <style>
+      .sans { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #111; }
+      .mono { font-family: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace; font-weight: 700; fill: #111; }
+      .box { fill: #fff; stroke: #1a1a1a; stroke-width: 1.2; }
+      .line { fill: none; stroke: #1a1a1a; stroke-width: 1.2; }
+      .title { font-size: 22px; font-weight: 600; }
+      .subtitle { font-size: 14px; fill: #333; }
+      .legend { font-size: 13px; fill: #222; }
+      .col { font-size: 11px; letter-spacing: 1.2px; }
+      .name { font-size: 14px; }
+      .detail { font-size: 11px; }
+      .note { font-size: 12px; fill: #555; }
+      .catch { fill: #b9e5c9; stroke: #3f7d5a; stroke-width: 1.1; }
+      .through { fill: #c3b0ea; stroke: #6b52b3; stroke-width: 1.1; }
+    </style>
+  </defs>
+
+  <!-- Frame, header and dotted canvas -->
+  <rect x="20" y="20" width="1240" height="700" rx="10" fill="#fff"/>
+  <rect x="20" y="145" width="1240" height="575" fill="url(#dots)" clip-path="url(#frame-clip)"/>
+  <rect x="20" y="20" width="1240" height="700" rx="10" fill="none" stroke="#e2e2e2"/>
+  <line x1="20" y1="145" x2="1260" y2="145" stroke="#e2e2e2"/>
+
+  <text x="52" y="64" class="sans title">Python exception hierarchy</text>
+  <text x="52" y="94" class="sans subtitle">Catch the most specific class you can, and inherit your own exceptions from Exception, never from BaseException.</text>
+
+  <circle cx="58" cy="119" r="6" class="catch"/>
+  <text x="72" y="123" class="sans legend">Catch and subclass these</text>
+  <polygon points="262,112 269,119 262,126 255,119" class="through"/>
+  <text x="277" y="123" class="sans legend">Let these through (system-exiting)</text>
+  <line x1="510" y1="119" x2="540" y2="119" class="line" marker-end="url(#arrow)"/>
+  <text x="550" y="123" class="sans legend">Points to a subclass</text>
+
+  <!-- Root -->
+  <text x="480" y="182" class="mono col" text-anchor="middle">ROOT</text>
+  <rect x="360" y="196" width="240" height="56" rx="3" class="box"/>
+  <text x="378" y="219" class="sans name">BaseException</text>
+  <text x="378" y="238" class="mono detail">Root of every exception</text>
+
+  <!-- Connectors -->
+  <path d="M480,252 V266 Q480,272 486,272 H949 Q955,272 955,278 V498 Q955,504 961,504 H978" class="line" marker-end="url(#arrow)"/>
+  <path d="M480,272 V311" class="line" marker-end="url(#arrow)"/>
+  <path d="M955,360 H978" class="line" marker-end="url(#arrow)"/>
+  <path d="M955,432 H978" class="line" marker-end="url(#arrow)"/>
+
+  <circle cx="480" cy="292" r="5.5" class="catch"/>
+  <polygon points="640,266 646,272 640,278 634,272" class="through"/>
+  <polygon points="800,266 806,272 800,278 794,272" class="through"/>
+  <polygon points="955,309 961,315 955,321 949,315" class="through"/>
+  <polygon points="955,390 961,396 955,402 949,396" class="through"/>
+
+  <!-- Exception container -->
+  <rect x="50" y="312" width="860" height="356" rx="3" class="box"/>
+  <text x="480" y="342" class="sans" font-size="16" font-weight="500" text-anchor="middle">Exception</text>
+  <text x="480" y="362" class="mono detail" text-anchor="middle">Base class for the errors you catch and subclass</text>
+
+  <g>
+    <rect x="68" y="380" width="266" height="56" rx="3" class="box"/>
+    <text x="82" y="403" class="sans name">ArithmeticError</text>
+    <text x="82" y="422" class="mono detail">ZeroDivisionError · OverflowError</text>
+
+    <rect x="348" y="380" width="266" height="56" rx="3" class="box"/>
+    <text x="362" y="403" class="sans name">AssertionError</text>
+    <text x="362" y="422" class="mono detail">A failed assert statement</text>
+
+    <rect x="628" y="380" width="266" height="56" rx="3" class="box"/>
+    <text x="642" y="403" class="sans name">AttributeError</text>
+    <text x="642" y="422" class="mono detail">The attribute doesn't exist</text>
+
+    <rect x="68" y="450" width="266" height="56" rx="3" class="box"/>
+    <text x="82" y="473" class="sans name">LookupError</text>
+    <text x="82" y="492" class="mono detail">IndexError · KeyError</text>
+
+    <rect x="348" y="450" width="266" height="56" rx="3" class="box"/>
+    <text x="362" y="473" class="sans name">NameError</text>
+    <text x="362" y="492" class="mono detail">UnboundLocalError</text>
+
+    <rect x="628" y="450" width="266" height="56" rx="3" class="box"/>
+    <text x="642" y="473" class="sans name">OSError</text>
+    <text x="642" y="492" class="mono detail">FileNotFoundError · PermissionError</text>
+
+    <rect x="68" y="520" width="266" height="56" rx="3" class="box"/>
+    <text x="82" y="543" class="sans name">RuntimeError</text>
+    <text x="82" y="562" class="mono detail">NotImplementedError · RecursionError</text>
+
+    <rect x="348" y="520" width="266" height="56" rx="3" class="box"/>
+    <text x="362" y="543" class="sans name">TypeError</text>
+    <text x="362" y="562" class="mono detail">The wrong type for an operation</text>
+
+    <rect x="628" y="520" width="266" height="56" rx="3" class="box"/>
+    <text x="642" y="543" class="sans name">ValueError</text>
+    <text x="642" y="562" class="mono detail">The right type, a wrong value</text>
+
+    <rect x="68" y="590" width="826" height="58" rx="3" class="box"/>
+    <text x="82" y="614" class="sans name">Your own exceptions</text>
+    <text x="82" y="633" class="mono detail">class TaskError(Exception): ...  ·  or a subclass of a built-in, such as ValueError</text>
+  </g>
+
+  <!-- System-exiting -->
+  <text x="1090" y="318" class="mono col" text-anchor="middle">SYSTEM-EXITING</text>
+
+  <rect x="980" y="332" width="220" height="56" rx="3" class="box"/>
+  <text x="998" y="355" class="sans name">SystemExit</text>
+  <text x="998" y="374" class="mono detail">sys.exit()</text>
+
+  <rect x="980" y="404" width="220" height="56" rx="3" class="box"/>
+  <text x="998" y="427" class="sans name">KeyboardInterrupt</text>
+  <text x="998" y="446" class="mono detail">Ctrl+C</text>
+
+  <rect x="980" y="476" width="220" height="56" rx="3" class="box"/>
+  <text x="998" y="499" class="sans name">GeneratorExit</text>
+  <text x="998" y="518" class="mono detail">generator.close()</text>
+
+  <text x="980" y="562" class="sans note">A bare except: catches these too,</text>
+  <text x="980" y="580" class="sans note">so Ctrl+C would stop working.</text>
+</svg>
